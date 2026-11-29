@@ -25,5 +25,15 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: AiStudioPro ${{ github.ref_name }}
           files: dist/AiStudioPro-${{ github.ref_name }}.zip
           generate_release_notes: true
+          body: |
+            ## AiStudioPro ${{ github.ref_name }}
+
+            Upgrade Google AI Studio with custom Persian typography, smart RTL detection, long/nested Markdown repair, and lag-free performance optimizations.
+
+            ### Quick Install
+            1. Download `AiStudioPro-${{ github.ref_name }}.zip` from **Assets** below and extract it.
+            2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
+            3. Click **Load unpacked** and select the extracted `AiStudioPro` folder.
