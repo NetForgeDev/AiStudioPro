@@ -1,0 +1,29 @@
+name: Build & Publish Chrome Extension Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package extension ZIP
+        run: |
+          mkdir -p dist/AiStudioPro
+          cp -r manifest.json background.js shared content popup icons README.md LICENSE CHANGELOG.md dist/AiStudioPro/
+          cd dist
+          zip -r "AiStudioPro-${{ github.ref_name }}.zip" AiStudioPro
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/AiStudioPro-${{ github.ref_name }}.zip
+          generate_release_notes: true

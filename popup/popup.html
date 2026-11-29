@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Studio Pro</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div class="brand">
+        <div class="logo-dot"></div>
+        <div>
+          <h1>AI Studio Pro</h1>
+          <p>Persian Fonts, Markdown &amp; Speed</p>
+        </div>
+      </div>
+      <label class="switch" title="Enable / Disable">
+        <input type="checkbox" id="opt-enabled">
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="card">
+      <div class="card-title">Quick System Font Picker</div>
+      <input type="text" id="font-search" class="input" placeholder="Search system fonts (e.g. Vazirmatn, IRANSans)...">
+      <select id="font-select" class="select"></select>
+      <div class="row-inline">
+        <span>Font Size: <strong id="val-fontsize">15px</strong></span>
+        <input type="range" id="opt-fontsize" min="12" max="22" step="1">
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">Smart Features</div>
+      <label class="toggle-row">
+        <span>Smart BiDi (Persian RTL only)</span>
+        <input type="checkbox" id="opt-bidi">
+      </label>
+      <label class="toggle-row">
+        <span>Auto-Render Long Raw Markdown</span>
+        <input type="checkbox" id="opt-fix-raw">
+      </label>
+      <label class="toggle-row">
+        <span>Fix Nested Markdown Blocks (README)</span>
+        <input type="checkbox" id="opt-fix-nested">
+      </label>
+      <label class="toggle-row">
+        <span>Performance Shield (Scroll &amp; Typing)</span>
+        <input type="checkbox" id="opt-perf-shield">
+      </label>
+    </section>
+
+    <footer class="actions">
+      <button type="button" id="btn-open-modal" class="btn btn-primary">Full Settings &amp; Live Preview</button>
+      <div class="action-grid">
+        <button type="button" id="btn-collapse-code" class="btn">Collapse Code</button>
+        <button type="button" id="btn-expand-code" class="btn">Expand Code</button>
+      </div>
+      <div class="action-grid">
+        <button type="button" id="btn-collapse-turns" class="btn">Shorten Msgs</button>
+        <button type="button" id="btn-expand-turns" class="btn">Expand Msgs</button>
+      </div>
+      <button type="button" id="btn-repair-now" class="btn">Scan &amp; Repair Page</button>
+      <div id="status-msg" class="status"></div>
+    </footer>
+  </div>
+
+  <script src="../shared/defaults.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

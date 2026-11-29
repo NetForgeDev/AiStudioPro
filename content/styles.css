@@ -1,0 +1,1009 @@
+:root {
+  --ais-font-stack: "Vazirmatn", system-ui, -apple-system, sans-serif;
+  --ais-font-size: 15px;
+  --ais-line-height: 1.85;
+  --ais-accent: var(--mat-sys-primary, #8ab4f8);
+  --ais-accent-strong: #4285f4;
+  --ais-surface: var(--mat-sys-surface-container, rgba(24, 26, 32, 0.94));
+  --ais-surface-card: var(--mat-sys-surface-container-high, rgba(36, 40, 50, 0.72));
+  --ais-border: var(--mat-sys-outline-variant, rgba(255, 255, 255, 0.12));
+  --ais-text: var(--mat-sys-on-surface, #e8eaed);
+  --ais-text-muted: var(--mat-sys-on-surface-variant, #9aa0a6);
+}
+
+/* =========================================================
+   1. TARGETED PERSIAN TYPOGRAPHY (NO CODE / NO ICONS / NO EMOJI)
+   ========================================================= */
+body.ais-pro-enabled ms-chat-turn ms-text-chunk ms-cmark-node :is(
+  p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, a
+):not(ms-code-block):not(ms-code-block *):not(.ais-code-wrapper):not(.ais-code-wrapper *) {
+  font-family: var(--ais-font-stack) !important;
+}
+
+body.ais-pro-enabled ms-chat-turn ms-text-chunk ms-cmark-node :is(p, li, blockquote, td, th):not(ms-code-block *) {
+  font-size: var(--ais-font-size) !important;
+  line-height: var(--ais-line-height) !important;
+}
+
+body.ais-pro-enabled .ais-repaired-md,
+body.ais-pro-enabled .ais-repaired-md :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, strong, em, a, span):not(pre):not(pre *):not(code):not(code *):not(.ais-code-wrapper):not(.ais-code-wrapper *) {
+  font-family: var(--ais-font-stack) !important;
+}
+
+body.ais-pro-enabled .ais-repaired-md :is(p, li, blockquote, td, th) {
+  font-size: var(--ais-font-size) !important;
+  line-height: var(--ais-line-height) !important;
+}
+
+/* Prompt composer & inline turn edit textareas */
+body.ais-pro-enabled.ais-pro-font-input ms-prompt-input-wrapper textarea,
+body.ais-pro-enabled.ais-pro-font-input footer textarea,
+body.ais-pro-enabled.ais-pro-font-input .prompt-input-wrapper textarea,
+body.ais-pro-enabled.ais-pro-font-input textarea[aria-label*="Type"] {
+  font-family: var(--ais-font-stack) !important;
+  font-size: var(--ais-font-size) !important;
+  line-height: var(--ais-line-height) !important;
+  overflow-y: auto !important;
+}
+
+body.ais-pro-enabled.ais-pro-font-input ms-chat-turn textarea {
+  font-family: var(--ais-font-stack) !important;
+  overflow-y: auto !important;
+  min-height: 72px !important;
+  max-height: 55vh !important;
+  box-sizing: border-box !important;
+}
+
+body.ais-pro-enabled ms-chat-turn :has(> textarea) {
+  height: auto !important;
+  max-height: none !important;
+}
+
+/* Top Chat Title, History Page & Floating RECENT History Popover (strictly excluding icons) */
+body.ais-pro-enabled.ais-pro-font-ui-text :is(
+  ms-header-root :is(h1, h2, span, div, input, button, a),
+  ms-page-header :is(h1, h2, span, div, input, button, a),
+  ms-toolbar :is(h1, h2, span, div, input, button, a),
+  header :is(h1, h2, span, div, input, button, a),
+  [class*="toolbar"] :is(h1, input, [class*="title"]),
+  [class*="header"] :is(h1, input, [class*="title"]),
+  [class*="prompt-title"],
+  [class*="prompt-title"] *,
+  [class*="title-input"],
+  [data-test-id*="title"],
+  [data-test-id*="title"] *,
+  .cdk-overlay-pane :is(a, button, span, div, p),
+  ms-navbar :is(a, span, div, p),
+  ms-sidenav :is(a, span, div, p),
+  nav :is(a, span, div, p),
+  mat-nav-list :is(a, span, div, p),
+  a[href*="/prompts/"],
+  a[href*="/prompts/"] *,
+  [class*="history"] :is(a, span, div, p),
+  [class*="recent"] :is(a, span, div, p),
+  [class*="prompt-list"] :is(a, span, div, p, td, h1, h2, h3),
+  ms-prompt-history *,
+  ms-prompt-list :is(a, span, div, p, td, h1, h2, h3),
+  ms-library :is(a, span, div, p, td, h1, h2, h3),
+  table.mat-mdc-table :is(td, a, span, div)
+):not(mat-icon):not(mat-icon *):not(.material-icons):not(.material-symbols-outlined):not(.material-symbols-rounded):not(.material-symbols-sharp):not([class*="material-symbols"]):not([class*="google-symbols"]):not(pre):not(pre *):not(code):not(code *):not(.ais-header-dock):not(.ais-header-dock *):not(.ais-modal-backdrop):not(.ais-modal-backdrop *) {
+  font-family: var(--ais-font-stack) !important;
+}
+
+/* Preserve monospace & LTR ONLY on <pre> and <code> (children inherit with zero selector overhead) */
+body.ais-pro-enabled ms-code-block pre,
+body.ais-pro-enabled ms-code-block pre > code,
+body.ais-pro-enabled ms-cmark-node p > code,
+body.ais-pro-enabled ms-cmark-node li > code,
+body.ais-pro-enabled ms-cmark-node blockquote > code,
+body.ais-pro-enabled ms-cmark-node td > code,
+body.ais-pro-enabled ms-cmark-node th > code,
+body.ais-pro-enabled ms-cmark-node :is(h1, h2, h3, h4, h5, h6) > code,
+body.ais-pro-enabled .ais-repaired-md :is(pre, code) {
+  font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace !important;
+  direction: ltr !important;
+  text-align: left !important;
+}
+
+/* =========================================================
+   2. SMART PERSIAN RTL ONLY (ENGLISH / LTR UNTOUCHED)
+   ========================================================= */
+body.ais-pro-enabled [data-ais-dir="rtl"] {
+  direction: rtl !important;
+  text-align: right !important;
+}
+
+body.ais-pro-enabled ms-cmark-node :is(ul, ol)[data-ais-dir="rtl"],
+body.ais-pro-enabled .ais-repaired-md :is(ul, ol)[data-ais-dir="rtl"] {
+  padding-left: 0 !important;
+  padding-right: 1.6em !important;
+}
+
+body.ais-pro-enabled ms-cmark-node blockquote[data-ais-dir="rtl"],
+body.ais-pro-enabled .ais-repaired-md blockquote[data-ais-dir="rtl"] {
+  border-left: none !important;
+  border-right: 3px solid var(--ais-accent) !important;
+  padding-left: 0 !important;
+  padding-right: 14px !important;
+}
+
+body.ais-pro-enabled ms-cmark-node :not(pre) > code,
+body.ais-pro-enabled .ais-repaired-md :not(pre) > code {
+  unicode-bidi: isolate !important;
+  direction: ltr !important;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.88em !important;
+  background: rgba(128, 128, 128, 0.16);
+}
+
+/* =========================================================
+   3. REPAIRED MARKDOWN, CODE BLOCKS & NAVIGATION CONTROLS
+   ========================================================= */
+.ais-raw-hidden {
+  display: none !important;
+}
+
+.ais-repaired-md {
+  display: block;
+  width: 100%;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+
+.ais-repaired-md-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 11px !important;
+  color: var(--ais-accent);
+  background: rgba(138, 180, 248, 0.12);
+  border: 1px solid rgba(138, 180, 248, 0.28);
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ais-repaired-md-badge:hover {
+  background: rgba(138, 180, 248, 0.22);
+}
+
+.ais-repaired-md h1,
+.ais-repaired-md h2,
+.ais-repaired-md h3,
+.ais-repaired-md h4 {
+  margin: 0.9em 0 0.45em;
+  font-weight: 700;
+  line-height: 1.4 !important;
+}
+
+.ais-repaired-md h1 { font-size: 1.45em !important; }
+.ais-repaired-md h2 { font-size: 1.28em !important; }
+.ais-repaired-md h3 { font-size: 1.14em !important; }
+
+.ais-repaired-md p { margin: 0.55em 0; }
+.ais-repaired-md ul,
+.ais-repaired-md ol { margin: 0.5em 0; padding-inline-start: 1.6em; }
+
+.ais-repaired-md blockquote {
+  margin: 0.7em 0;
+  padding: 6px 14px;
+  border-inline-start: 3px solid var(--ais-accent);
+  background: rgba(128, 128, 128, 0.08);
+  border-radius: 4px;
+}
+
+.ais-repaired-md hr {
+  border: none;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+  margin: 1em 0;
+}
+
+.ais-repaired-md table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.8em 0;
+  overflow-x: auto;
+  display: block;
+}
+
+.ais-repaired-md th,
+.ais-repaired-md td {
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  padding: 6px 10px;
+}
+
+.ais-repaired-md th {
+  background: rgba(128, 128, 128, 0.14);
+  font-weight: 600;
+}
+
+.ais-code-wrapper {
+  margin: 0.8em 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--ais-border);
+  background: #14161b;
+  color: #e4e7ec;
+  direction: ltr !important;
+  text-align: left !important;
+}
+
+.ais-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 12px !important;
+  color: #9aa0a6;
+}
+
+.ais-code-lang {
+  text-transform: lowercase;
+  font-weight: 600;
+  color: #b4bcd0;
+}
+
+.ais-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ais-code-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e4e7ec;
+  border-radius: 8px;
+  padding: 3px 9px;
+  font-size: 11px !important;
+  font-family: "Inter", system-ui, sans-serif !important;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ais-code-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ais-code-wrapper pre {
+  margin: 0 !important;
+  padding: 12px 14px !important;
+  overflow-x: auto !important;
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+  background: transparent !important;
+}
+
+.ais-tok-com { color: #6a737d; font-style: italic; }
+.ais-tok-str { color: #a5d6ff; }
+.ais-tok-kw { color: #ff7b72; }
+.ais-tok-num { color: #79c0ff; }
+.ais-tok-fn { color: #d2a8ff; }
+.ais-tok-tag { color: #7ee787; }
+
+.ais-merge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 8px;
+  padding: 2px 8px;
+  font-size: 11px !important;
+  font-family: "Inter", system-ui, sans-serif !important;
+  color: var(--ais-accent);
+  background: rgba(138, 180, 248, 0.12);
+  border: 1px solid rgba(138, 180, 248, 0.3);
+  border-radius: 8px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.ais-merge-btn:hover {
+  background: rgba(138, 180, 248, 0.24);
+}
+
+.ais-code-jump-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+
+.ais-code-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.26);
+  background: rgba(128, 128, 128, 0.08);
+  color: inherit;
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ais-code-jump-btn:hover {
+  background: rgba(138, 180, 248, 0.18);
+  color: var(--ais-accent);
+}
+
+.ais-code-bottom-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 5px 10px;
+  border-top: 1px solid rgba(128, 128, 128, 0.18);
+  background: rgba(128, 128, 128, 0.04);
+}
+
+.ais-code-bottom-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.26);
+  background: rgba(128, 128, 128, 0.08);
+  color: inherit;
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 11px !important;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ais-code-bottom-btn:hover {
+  background: rgba(138, 180, 248, 0.18);
+  color: var(--ais-accent);
+}
+
+body.ais-hide-code-jumps .ais-code-jump-group,
+body.ais-hide-code-jumps .ais-code-bottom-nav {
+  display: none !important;
+}
+
+/* Per-message (User & Model) minimal floating controls (zero horizontal squeeze) */
+body.ais-pro-enabled ms-chat-turn {
+  position: relative;
+}
+
+.ais-turn-controls {
+  position: absolute;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--ais-surface-card);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--ais-border);
+  opacity: 0.35;
+  transition: opacity 0.16s ease, border-color 0.16s ease;
+}
+
+.ais-turn-controls-top {
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ais-turn-controls-bottom {
+  bottom: 6px;
+  right: 16px;
+}
+
+ms-chat-turn:hover .ais-turn-controls,
+.ais-turn-controls:hover {
+  opacity: 1;
+  border-color: rgba(138, 180, 248, 0.45);
+}
+
+.ais-turn-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--ais-text-muted);
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ais-turn-jump-btn:hover {
+  background: rgba(138, 180, 248, 0.2);
+  color: var(--ais-accent);
+}
+
+body.ais-hide-turn-controls .ais-turn-controls {
+  display: none !important;
+}
+
+/* =========================================================
+   4. TRUNCATION, COLLAPSE & PERFORMANCE OPTIMIZATION
+   ========================================================= */
+body.ais-perf-scroll ms-chat-turn:not(.ais-turn-recent) {
+  contain: layout style;
+}
+
+body.ais-perf-scroll ms-chat-turn ms-code-block {
+  contain: layout style;
+}
+
+body.ais-perf-input-iso ms-prompt-input-wrapper,
+body.ais-perf-input-iso .prompt-input-wrapper {
+  contain: layout style;
+}
+
+/* Offscreen turn hibernation (keeps exact measured height, frees layout & paint) */
+ms-chat-turn.ais-turn-hibernated {
+  contain: strict !important;
+  overflow: hidden !important;
+}
+
+ms-chat-turn.ais-turn-hibernated > * {
+  display: none !important;
+}
+
+/* Lightweight code streaming: skip per-token color repaints while actively streaming */
+body.ais-lite-stream.ais-is-streaming ms-chat-turn:last-child ms-code-block pre span {
+  color: inherit !important;
+}
+
+.ais-turn-collapse-bar {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 14px;
+  margin: 4px 0;
+  border-radius: 12px;
+  background: var(--ais-surface-card);
+  border: 1px dashed var(--ais-border);
+  color: var(--ais-text);
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 12.5px !important;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ais-turn-collapse-bar:hover {
+  border-color: var(--ais-accent);
+}
+
+.ais-turn-body-hidden {
+  display: none !important;
+}
+
+/* Message truncation ("Show more") — absolute pill so flex-row ms-chat-turn never squeezes */
+ms-chat-turn.ais-turn-truncated {
+  padding-bottom: 36px !important;
+}
+
+ms-chat-turn.ais-turn-truncated > :not(.ais-turn-showmore-bar):not(.ais-turn-controls) {
+  max-height: 240px !important;
+  overflow: hidden !important;
+  mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+}
+
+.ais-turn-showmore-bar {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  height: auto;
+  pointer-events: auto;
+}
+
+.ais-turn-showmore-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ais-border);
+  background: var(--ais-surface);
+  backdrop-filter: blur(8px);
+  color: var(--ais-accent);
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 11.5px !important;
+  font-weight: 600;
+  line-height: 1 !important;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ais-turn-showmore-btn:hover {
+  background: rgba(138, 180, 248, 0.16);
+}
+
+/* Code truncation ("Show more") */
+.ais-code-truncated {
+  max-height: 175px !important;
+  overflow: hidden !important;
+  position: relative;
+  mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
+}
+
+.ais-code-showmore-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 500;
+  color: var(--ais-accent);
+  background: rgba(138, 180, 248, 0.08);
+  border-top: 1px solid var(--ais-border);
+  cursor: pointer;
+}
+
+.ais-code-showmore-bar:hover {
+  background: rgba(138, 180, 248, 0.16);
+}
+
+/* Fast Input Overlay Box */
+.ais-fast-input-wrap {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 140px));
+  z-index: 99990;
+  background: var(--ais-surface);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--ais-border);
+  border-radius: 14px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ais-fast-input-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--ais-text-muted);
+  font-family: "Inter", system-ui, sans-serif !important;
+}
+
+.ais-fast-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+body.ais-pro-enabled .ais-fast-input-wrap textarea.ais-fast-input-ta {
+  flex: 1;
+  min-height: 44px;
+  max-height: 180px;
+  resize: vertical;
+  background: rgba(128, 128, 128, 0.08);
+  color: var(--ais-text);
+  border: 1px solid var(--ais-border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  outline: none;
+  font-family: var(--ais-font-stack) !important;
+  font-size: var(--ais-font-size) !important;
+  line-height: var(--ais-line-height) !important;
+}
+
+body.ais-pro-enabled .ais-fast-input-wrap textarea.ais-fast-input-ta::placeholder {
+  font-family: var(--ais-font-stack) !important;
+}
+
+body.ais-pro-enabled .ais-fast-input-wrap textarea.ais-fast-input-ta:focus {
+  border-color: var(--ais-accent);
+}
+
+.ais-fast-send-btn {
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: none;
+  background: var(--ais-accent-strong);
+  color: #fff;
+  font-weight: 600;
+  font-family: "Inter", system-ui, sans-serif !important;
+  cursor: pointer;
+}
+
+/* =========================================================
+   5. NATIVE TOP HEADER DOCK & SETTINGS MODAL
+   ========================================================= */
+.ais-header-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline: 6px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--ais-border);
+  background: rgba(128, 128, 128, 0.08);
+  vertical-align: middle;
+}
+
+.ais-header-pro-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 11.5px !important;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ais-header-pro-btn:hover {
+  background: rgba(138, 180, 248, 0.18);
+  color: var(--ais-accent);
+}
+
+.ais-fab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34a853;
+  box-shadow: 0 0 6px #34a853;
+}
+
+.ais-header-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--ais-border);
+  margin-inline: 2px;
+}
+
+.ais-header-scroll-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ais-header-scroll-btn:hover {
+  background: rgba(138, 180, 248, 0.18);
+  color: var(--ais-accent);
+}
+
+.ais-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(10, 12, 16, 0.62);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  direction: ltr;
+  font-family: "Inter", system-ui, sans-serif !important;
+}
+
+.ais-modal {
+  width: min(820px, 96vw);
+  height: min(610px, 90vh);
+  background: var(--ais-surface);
+  border: 1px solid var(--ais-border);
+  border-radius: 18px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  color: var(--ais-text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ais-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--ais-border);
+  background: rgba(128, 128, 128, 0.05);
+}
+
+.ais-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ais-modal-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(138, 180, 248, 0.16);
+  color: var(--ais-accent);
+}
+
+.ais-modal-close {
+  border: none;
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--ais-text);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.ais-modal-close:hover {
+  background: rgba(128, 128, 128, 0.26);
+}
+
+.ais-modal-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.ais-modal-nav {
+  width: 195px;
+  border-right: 1px solid var(--ais-border);
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.ais-nav-item {
+  border: none;
+  background: transparent;
+  color: var(--ais-text-muted);
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ais-nav-item:hover {
+  background: rgba(128, 128, 128, 0.12);
+  color: var(--ais-text);
+}
+
+.ais-nav-item.active {
+  background: rgba(138, 180, 248, 0.16);
+  color: var(--ais-accent);
+  font-weight: 700;
+}
+
+.ais-modal-content {
+  flex: 1;
+  padding: 18px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ais-card {
+  background: var(--ais-surface-card);
+  border: 1px solid var(--ais-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ais-card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ais-accent);
+}
+
+.ais-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ais-row-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ais-row-label strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ais-row-label small {
+  font-size: 11.5px;
+  color: var(--ais-text-muted);
+}
+
+.ais-input,
+.ais-select {
+  background: rgba(15, 17, 22, 0.85);
+  border: 1px solid var(--ais-border);
+  color: #e8eaed;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.ais-input:focus,
+.ais-select:focus {
+  border-color: var(--ais-accent);
+}
+
+.ais-font-list {
+  max-height: 155px;
+  overflow-y: auto;
+  border: 1px solid var(--ais-border);
+  border-radius: 9px;
+  background: rgba(12, 14, 18, 0.7);
+  color: #e8eaed;
+}
+
+.ais-font-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 11px;
+  font-size: 13px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.ais-font-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ais-font-item.selected {
+  background: rgba(138, 180, 248, 0.2);
+  color: var(--ais-accent);
+}
+
+.ais-preview-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--ais-border);
+}
+
+.ais-switch {
+  position: relative;
+  width: 42px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.ais-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.ais-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.35);
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.ais-slider::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #fff;
+  transition: 0.2s;
+}
+
+.ais-switch input:checked + .ais-slider {
+  background: var(--ais-accent-strong);
+}
+
+.ais-switch input:checked + .ais-slider::before {
+  transform: translateX(20px);
+}
+
+.ais-btn {
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--ais-border);
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--ais-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.ais-btn:hover {
+  background: rgba(128, 128, 128, 0.24);
+}
+
+.ais-btn-primary {
+  background: var(--ais-accent-strong);
+  border-color: transparent;
+  color: #fff;
+}
+
+.ais-pro-toast {
+  position: fixed;
+  bottom: 70px;
+  left: 50%;
+  transform: translateX(-50%) translateY(14px);
+  z-index: 100000;
+  background: rgba(24, 27, 34, 0.95);
+  color: #fff;
+  border: 1px solid rgba(138, 180, 248, 0.35);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-family: "Inter", system-ui, sans-serif !important;
+  font-size: 12.5px !important;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.ais-pro-toast--visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}

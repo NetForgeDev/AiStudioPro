@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Studio Pro — Generate PNG Icons</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #13161d;
+      color: #e8eaed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .card {
+      background: #1b202b;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 24px 28px;
+      max-width: 440px;
+      text-align: center;
+    }
+    .previews {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 20px;
+      margin: 20px 0;
+    }
+    .preview-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #9aa0a6;
+    }
+    canvas {
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+    button {
+      background: #4285f4;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #3375e4; }
+    p { font-size: 13px; color: #9aa0a6; line-height: 1.6; }
+    code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 4px; color: #8ab4f8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Generate Extension Icons</h2>
+    <p>100% original vector logo. Click below to download <code>icon16.png</code>, <code>icon48.png</code>, and <code>icon128.png</code>, then move them into your <code>icons/</code> folder.</p>
+    <div class="previews">
+      <div class="preview-item"><canvas id="c128" width="128" height="128"></canvas><span>128×128</span></div>
+      <div class="preview-item"><canvas id="c48" width="48" height="48"></canvas><span>48×48</span></div>
+      <div class="preview-item"><canvas id="c16" width="16" height="16"></canvas><span>16×16</span></div>
+    </div>
+    <button id="download-btn" type="button">Download All 3 PNG Icons</button>
+  </div>
+
+  <script>
+    const SVG_MARKUP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+      <defs>
+        <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1A1F2B" />
+          <stop offset="100%" stop-color="#0E1118" />
+        </linearGradient>
+        <linearGradient id="sparkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#8AB4F8" />
+          <stop offset="55%" stop-color="#4285F4" />
+          <stop offset="100%" stop-color="#34A853" />
+        </linearGradient>
+        <linearGradient id="strokeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#8AB4F8" />
+          <stop offset="100%" stop-color="#A8C7FA" />
+        </linearGradient>
+      </defs>
+      <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bgGrad)" stroke="#2E3748" stroke-width="3" />
+      <rect x="24" y="80" width="38" height="7" rx="3.5" fill="url(#strokeGrad)" opacity="0.9" />
+      <rect x="24" y="94" width="24" height="7" rx="3.5" fill="#8AB4F8" opacity="0.55" />
+      <path d="M84 78 L75 88 L84 98" fill="none" stroke="#8AB4F8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />
+      <path d="M96 78 L105 88 L96 98" fill="none" stroke="#34A853" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />
+      <path d="M64 20 C66.5 39, 73 45.5, 92 48 C73 50.5, 66.5 57, 64 76 C61.5 57, 55 50.5, 36 48 C55 45.5, 61.5 39, 64 20 Z" fill="url(#sparkGrad)" />
+      <path d="M96 22 C97 28, 99 30, 105 31 C99 32, 97 34, 96 40 C95 34, 93 32, 87 31 C93 30, 95 28, 96 22 Z" fill="#A8C7FA" opacity="0.9" />
+    </svg>`;
+
+    const img = new Image();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(SVG_MARKUP);
+    img.onload = () => {
+      [128, 48, 16].forEach((size) => {
+        const c = document.getElementById("c" + size);
+        const ctx = c.getContext("2d");
+        ctx.clearRect(0, 0, size, size);
+        ctx.drawImage(img, 0, 0, size, size);
+      });
+    };
+
+    document.getElementById("download-btn").addEventListener("click", () => {
+      [128, 48, 16].forEach((size, idx) => {
+        setTimeout(() => {
+          const c = document.getElementById("c" + size);
+          const a = document.createElement("a");
+          a.download = `icon${size}.png`;
+          a.href = c.toDataURL("image/png");
+          a.click();
+        }, idx * 200);
+      });
+    });
+  </script>
+</body>
+</html>

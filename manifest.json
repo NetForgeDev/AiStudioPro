@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "AiStudioPro — Persian, Markdown & Performance",
+  "version": "1.0.0",
+  "description": "Custom Persian system fonts, smart RTL/LTR BiDi, long & nested Markdown repair, and performance optimization for Google AI Studio.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "fontSettings",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://aistudio.google.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "AiStudioPro",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://aistudio.google.com/*"
+      ],
+      "js": [
+        "content/page-bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://aistudio.google.com/*"
+      ],
+      "css": [
+        "content/styles.css"
+      ],
+      "js": [
+        "shared/defaults.js",
+        "content/utils.js",
+        "content/bidi.js",
+        "content/markdown.js",
+        "content/performance.js",
+        "content/settings-ui.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

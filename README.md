@@ -1,0 +1,83 @@
+<div align="center">
+  <img src="icons/logo.svg" alt="AiStudioPro Logo" width="88" height="88" />
+  <h1>AiStudioPro</h1>
+  <p><strong>A Chrome Extension (Manifest V3) that upgrades Google AI Studio with custom Persian typography, smart RTL detection, Markdown repair, and long-chat performance optimizations.</strong></p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Manifest-V3-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Manifest V3" />
+    <img src="https://img.shields.io/badge/License-MIT-34A853?style=flat-square" alt="MIT License" />
+    <a href="https://github.com/NetForgeDev/AiStudioPro/releases/latest">
+      <img src="https://img.shields.io/badge/Download-Latest%20Release-8AB4F8?style=flat-square" alt="Latest Release" />
+    </a>
+  </p>
+</div>
+
+---
+
+## ✨ Key Features
+
+### 🎨 Targeted Persian Typography
+* **System Font Picker & Custom Upload:** Choose any installed OS font (e.g. `Vazirmatn`, `IRANSans`, `Dana`) or upload `.woff2` / `.ttf` / `.otf` font files directly.
+* **Strictly Scoped:** Applies ONLY to chat messages, prompt composer / inline edit boxes, top chat title, History page, and the floating `RECENT` history menu.
+* **Preserves Code & UI:** Never overrides Markdown code blocks, inline code, Material/Google Symbols icons, or emojis. Optionally keeps `Google Sans / Inter` for Latin text.
+
+### ↔️ Smart BiDi / Persian RTL
+* **Ratio-Based Detection:** Detects Persian/Arabic script ratio per paragraph so Persian sentences starting with English words (like `API` or `Google`) still align RTL properly.
+* **Leaves English Untouched:** English and other LTR texts remain completely untouched.
+* **Inline Code Isolation:** Keeps inline `` `code` `` snippets inside Persian sentences isolated and readable.
+
+### 🧩 Markdown & Nested Code Repair
+* **Auto-Render Long Raw Markdown:** Automatically re-renders long responses when AI Studio drops formatting and falls back to raw Markdown syntax.
+* **Nested Markdown Fix (`README.md`):** Balances nested code fences (e.g. ` ```markdown ` containing ` ```bash `) so copyable code blocks stay unified instead of breaking into fragments, with a one-click **Unify Block** button when needed.
+
+### ⚡ Long-Chat Performance & Navigation
+* **Disable Live Token Counting While Typing:** Blocks live `CountTokens` network calls during typing (especially helpful on slow connections) and updates cleanly once after sending and once after the AI finishes replying.
+* **Keystroke Debounce Shield & Detached Fast Input:** Eliminates typing lag in massive chats.
+* **Lightweight Code Streaming & Offscreen Hibernation:** Reduces CSS/paint CPU overhead while streaming long code and optionally hibernates far-offscreen turns with exact height locking.
+* **Auto-Collapse / Auto-Truncate (`Show more`):** Automatically collapses code blocks natively (`expand_less`) or shortens long code blocks & older messages (never shortening the latest AI reply).
+* **Integrated Top Bar & Per-Message Controls:** Cleanly integrated `Pro`, chat `↑ / ↓`, bulk collapse/expand buttons in AI Studio's top bar, plus per-message and per-code-block jump controls.
+
+---
+
+## 📦 Installation
+
+### Option 1: Install from GitHub Releases (Recommended)
+1. Download the latest `.zip` package from the [**Releases**](https://github.com/NetForgeDev/AiStudioPro/releases/latest) page and extract it.
+2. Open Google Chrome and navigate to `chrome://extensions`.
+3. Enable **Developer mode** (top-right toggle).
+4. Click **Load unpacked** and select the extracted folder (the folder containing `manifest.json`).
+
+### Option 2: Clone from Source
+```bash
+git clone https://github.com/NetForgeDev/AiStudioPro.git
+```
+Then load the cloned folder via `chrome://extensions` → **Developer mode** → **Load unpacked**.
+
+---
+
+## 🛠️ Project Structure
+
+```text
+AiStudioPro/
+├── manifest.json            # Chrome Extension Manifest V3 configuration
+├── background.js            # System font enumeration & custom font CSS injector
+├── shared/
+│   └── defaults.js          # Default settings & configuration schema
+├── content/
+│   ├── page-bridge.js       # MAIN-world CountTokens shield (fetch/XHR)
+│   ├── utils.js             # Storage sync, migration, helpers & toast
+│   ├── bidi.js              # Smart Persian RTL detector & edit-box autosizer
+│   ├── markdown.js          # Long & nested Markdown repair + jump controls
+│   ├── performance.js       # Debounce shield, hibernation, collapse & truncate
+│   ├── settings-ui.js       # Top header dock & in-page settings modal
+│   ├── main.js              # Scoped MutationObserver & lifecycle orchestrator
+│   └── styles.css           # Adaptive dark/light styles & typography rules
+├── popup/                   # Extension toolbar popup UI
+└── icons/                   # Custom original vector logo & extension icons
+```
+
+---
+
+## 📄 License
+
+This project is licensed under the [MIT License](LICENSE). All icons and assets in `icons/` are original works created for this project and require no external attribution.

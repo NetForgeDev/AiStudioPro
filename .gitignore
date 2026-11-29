@@ -1,0 +1,15 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Build & Release artifacts
+*.zip
+dist/
+build/
+
+# Temporary local notes
+project_context.txt
+New Text Document*.txt
