@@ -36,6 +36,6 @@
     perfBlockLiveTokenCount: true,
     perfHibernateOffscreen: false,
     perfLiteStream: true,
-    perfFastInputBox: false
+    perfFastInputBox: true
   };
 })(typeof globalThis !== "undefined" ? globalThis : window);

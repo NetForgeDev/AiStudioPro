@@ -235,8 +235,8 @@
         </div>
         <div class="ais-row">
           <div class="ais-row-label">
-            <strong>Floating Lag-Free Fast Input Box</strong>
-            <small>Detached lightweight composer for massive chats (Ctrl+Enter to send)</small>
+            <strong>Inline Lag-Free Fast Input (Chat Only)</strong>
+            <small>Replaces native prompt typing box inside chats with a zero-lag auto-growing input</small>
           </div>
           ${makeToggle("ais-opt-perf-fastinput", s.perfFastInputBox)}
         </div>
@@ -619,13 +619,19 @@
     }
 
     const showQuickActions = Boolean(s.enabled && hasChat);
-    const sig = `${showPro}:${showScroll}:${showQuickActions}`;
+    const fastInputOn = Boolean(s.enabled && s.perfFastInputBox);
+    const sig = `${showPro}:${showScroll}:${showQuickActions}:${fastInputOn}`;
     const renderHtml = (el) => {
       if (el.getAttribute("data-sig") === sig) return;
       el.setAttribute("data-sig", sig);
       el.innerHTML = `
         ${showPro ? `<button type="button" class="ais-header-pro-btn" title="AI Studio Pro Settings" aria-label="AI Studio Pro Settings"><span class="ais-fab-dot"></span><span>Pro</span></button>` : ""}
         ${showPro && (showScroll || showQuickActions) ? `<span class="ais-header-divider"></span>` : ""}
+        ${s.enabled && hasChat ? `
+          <button type="button" class="ais-header-scroll-btn ${fastInputOn ? "active" : ""}" data-cmd="toggle-fast-input" title="Toggle Lag-Free Fast Input" aria-label="Toggle Lag-Free Fast Input">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          </button>
+        ` : ""}
         ${showScroll ? `
           <button type="button" class="ais-header-scroll-btn" data-cmd="scroll-top" title="Scroll to Top of Chat" aria-label="Scroll to Top of Chat">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
@@ -695,6 +701,10 @@
       } else if (cmd === "expand-turns") {
         AISPro.Performance?.expandAllTurns();
         AISPro.showToast("All messages expanded.");
+      } else if (cmd === "toggle-fast-input") {
+        const nextVal = !AISPro.settings.perfFastInputBox;
+        AISPro.saveSettings({ perfFastInputBox: nextVal });
+        AISPro.showToast(nextVal ? "Fast Input enabled." : "Fast Input disabled.");
       } else if (cmd === "repair") {
         AISPro.Markdown?.processRoot(document);
         AISPro.Bidi?.processRoot(document);

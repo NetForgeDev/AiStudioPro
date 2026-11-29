@@ -24,6 +24,13 @@
     if (stored.showTurnControls === undefined && stored.showTurnJumpButtons !== undefined) {
       merged.showTurnControls = Boolean(stored.showTurnJumpButtons);
     }
+    if (!stored.aisV2FastInlineMigrated) {
+      merged.perfFastInputBox = true;
+      merged.aisV2FastInlineMigrated = true;
+      try {
+        chrome.storage.local.set({ perfFastInputBox: true, aisV2FastInlineMigrated: true });
+      } catch (_) {}
+    }
     return merged;
   }
 

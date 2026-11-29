@@ -53,7 +53,7 @@
       if (!r || !r.isConnected) continue;
       if (AISPro.Bidi) AISPro.Bidi.processRoot(r);
     }
-  }, 180);
+  }, 70);
 
   const flushHeavyTasks = AISPro.debounce(() => {
     if (!AISPro.settings.enabled) return;
@@ -64,6 +64,7 @@
     if (AISPro.SettingsUI) AISPro.SettingsUI.syncHeaderDock();
     if (AISPro.Markdown) AISPro.Markdown.processRoot(document);
     if (AISPro.Performance) {
+      AISPro.Performance.applyBodyClasses();
       AISPro.Performance.processAll();
       AISPro.Performance.syncInputOptimization();
     }
@@ -82,6 +83,7 @@
     ".ais-merge-btn",
     ".ais-repaired-md",
     ".ais-fast-input-wrap",
+    ".ais-inline-fast-ta",
     ".ais-pro-toast"
   ].join(", ");
 
@@ -101,6 +103,24 @@
         const inCode = Boolean(target.closest("ms-code-block, pre, code"));
         if (streaming && inCode) continue;
         relevant = true;
+
+        if (m.addedNodes && m.addedNodes.length > 0) {
+          for (let j = 0; j < m.addedNodes.length; j++) {
+            const added = m.addedNodes[j];
+            if (added.nodeType !== 1 || added.closest(OWN_UI_SELECTOR)) continue;
+            if (
+              added.matches &&
+              added.matches("ms-chat-turn, ms-cmark-node, ms-text-chunk")
+            ) {
+              pendingRoots.add(added);
+              needsBidi = true;
+            } else if (added.querySelector && added.querySelector("ms-chat-turn, ms-cmark-node")) {
+              pendingRoots.add(added);
+              needsBidi = true;
+            }
+          }
+        }
+
         if (inCode) continue;
         const turn = target.closest("ms-chat-turn");
         if (turn) {
