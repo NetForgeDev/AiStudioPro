@@ -2,6 +2,17 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.2.0] - 2026-11-30
+
+### Added
+- Inline zero-lag fast input support for in-chat message edit textareas (`ms-chat-turn textarea`) without altering the edit UI.
+- Dynamic version display in the settings modal and popup (`v1.2.0`).
+- Rate-limit-safe GitHub update checker with 12-hour cache, `ETag` (`If-None-Match`) validation, 403/429 backoff, unobtrusive `Pro ↑` indicator, and release notes banner.
+
+### Fixed
+- Moved per-message top/bottom jump controls to hover-only border edges so they never cover the first line of message text.
+- Organized the `Bulk Actions & Top Bar` section into a clean left-to-right 2-column grid.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

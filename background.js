@@ -93,5 +93,106 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === "GET_UPDATE_STATUS" || message.type === "CHECK_FOR_UPDATES") {
+    checkForUpdates(message.type === "CHECK_FOR_UPDATES")
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+
   return false;
 });
+
+const GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/NetForgeDev/AiStudioPro/releases/latest";
+const UPDATE_CHECK_TTL_MS = 12 * 60 * 60 * 1000;
+const MANUAL_CHECK_COOLDOWN_MS = 60 * 1000;
+
+function compareSemver(a, b) {
+  const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
+
+async function checkForUpdates(force = false) {
+  const currentVersion = chrome.runtime.getManifest().version || "1.0.0";
+  const stored = await chrome.storage.local.get("aisUpdateInfo");
+  const cached = stored && stored.aisUpdateInfo ? stored.aisUpdateInfo : null;
+  const now = Date.now();
+
+  if (cached && cached.currentVersion === currentVersion) {
+    if (!force && now - (cached.checkedAt || 0) < UPDATE_CHECK_TTL_MS) {
+      return { ok: true, info: cached, fromCache: true };
+    }
+    if (force && now - (cached.checkedAt || 0) < MANUAL_CHECK_COOLDOWN_MS) {
+      return { ok: true, info: cached, fromCache: true, throttled: true };
+    }
+    if (cached.backoffUntil && now < cached.backoffUntil) {
+      return { ok: true, info: cached, fromCache: true };
+    }
+  }
+
+  const headers = { Accept: "application/vnd.github+json" };
+  if (cached && cached.etag) {
+    headers["If-None-Match"] = cached.etag;
+  }
+
+  try {
+    const res = await fetch(GITHUB_LATEST_RELEASE_URL, { headers });
+
+    if (res.status === 304 && cached) {
+      const refreshed = Object.assign({}, cached, {
+        currentVersion,
+        checkedAt: now,
+        hasUpdate: compareSemver(cached.latestVersion, currentVersion) > 0
+      });
+      await chrome.storage.local.set({ aisUpdateInfo: refreshed });
+      return { ok: true, info: refreshed, fromCache: true };
+    }
+
+    if (res.status === 403 || res.status === 429) {
+      const backedOff = Object.assign(
+        {
+          currentVersion,
+          latestVersion: currentVersion,
+          hasUpdate: false,
+          releaseUrl: "https://github.com/NetForgeDev/AiStudioPro/releases/latest",
+          releaseNotes: ""
+        },
+        cached || {},
+        { checkedAt: now, backoffUntil: now + UPDATE_CHECK_TTL_MS }
+      );
+      await chrome.storage.local.set({ aisUpdateInfo: backedOff });
+      return { ok: true, info: backedOff, rateLimited: true };
+    }
+
+    if (!res.ok) {
+      return { ok: Boolean(cached), info: cached, error: `HTTP ${res.status}` };
+    }
+
+    const data = await res.json();
+    const latestVersion = String(data.tag_name || "").replace(/^v/i, "") || currentVersion;
+    const info = {
+      currentVersion,
+      latestVersion,
+      hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+      releaseName: data.name || `v${latestVersion}`,
+      releaseUrl: data.html_url || "https://github.com/NetForgeDev/AiStudioPro/releases/latest",
+      releaseNotes: String(data.body || "").slice(0, 2500),
+      publishedAt: data.published_at || "",
+      etag: res.headers.get("etag") || "",
+      checkedAt: now,
+      backoffUntil: 0
+    };
+    await chrome.storage.local.set({ aisUpdateInfo: info });
+    return { ok: true, info };
+  } catch (err) {
+    return { ok: Boolean(cached), info: cached, error: String(err) };
+  }
+}

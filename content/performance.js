@@ -244,7 +244,152 @@
     });
   }
 
+  const editFastMap = new WeakMap();
+  const activeEditPairs = new Set();
+  let editSyncHookBound = false;
+
+  function ensureEditSyncHooks() {
+    if (editSyncHookBound) return;
+    editSyncHookBound = true;
+    window.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (activeEditPairs.size === 0) return;
+        const turn = e.target && e.target.closest ? e.target.closest("ms-chat-turn") : null;
+        const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+        if (!turn || !btn) return;
+        activeEditPairs.forEach((pair) => {
+          if (pair.nativeTa.isConnected && pair.fastTa.isConnected && pair.nativeTa.closest("ms-chat-turn") === turn) {
+            if (pair.nativeTa.value !== pair.fastTa.value) {
+              setNativeTextareaValue(pair.nativeTa, pair.fastTa.value);
+            }
+          }
+        });
+      },
+      true
+    );
+  }
+
+  function teardownEditFastInputs() {
+    activeEditPairs.forEach((pair) => {
+      if (pair.nativeTa.isConnected && pair.fastTa.isConnected) {
+        if (pair.nativeTa.value !== pair.fastTa.value) {
+          setNativeTextareaValue(pair.nativeTa, pair.fastTa.value);
+        }
+        pair.nativeTa.classList.remove("ais-native-ta-hidden");
+      }
+      if (pair.hiddenMirrors) {
+        pair.hiddenMirrors.forEach((m) => m.classList.remove("ais-native-ta-hidden"));
+      }
+      if (pair.fastTa.isConnected) pair.fastTa.remove();
+      editFastMap.delete(pair.nativeTa);
+    });
+    activeEditPairs.clear();
+  }
+
+  function syncEditFastInputs(enabled) {
+    if (!enabled) {
+      teardownEditFastInputs();
+      return;
+    }
+
+    activeEditPairs.forEach((pair) => {
+      if (!pair.nativeTa.isConnected || !pair.fastTa.isConnected) {
+        if (pair.fastTa.isConnected) pair.fastTa.remove();
+        editFastMap.delete(pair.nativeTa);
+        activeEditPairs.delete(pair);
+      }
+    });
+
+    const editTas = document.querySelectorAll("ms-chat-turn textarea:not(.ais-inline-fast-ta)");
+    for (let i = 0; i < editTas.length; i++) {
+      const nativeTa = editTas[i];
+      if (!nativeTa.parentElement) continue;
+      if (editFastMap.has(nativeTa)) {
+        if (!nativeTa.classList.contains("ais-native-ta-hidden")) {
+          nativeTa.classList.add("ais-native-ta-hidden");
+        }
+        continue;
+      }
+
+      ensureEditSyncHooks();
+      const wasFocused = document.activeElement === nativeTa;
+      const fastTa = document.createElement("textarea");
+      fastTa.className = "ais-inline-fast-ta ais-edit-fast-ta";
+      fastTa.rows = 2;
+      fastTa.setAttribute("dir", "auto");
+      fastTa.placeholder = nativeTa.getAttribute("placeholder") || "";
+      fastTa.setAttribute("aria-label", nativeTa.getAttribute("aria-label") || "Edit message");
+      fastTa.value = nativeTa.value || "";
+
+      const parentCs = getComputedStyle(nativeTa.parentElement);
+      if (parentCs.display.includes("grid")) {
+        const ga = getComputedStyle(nativeTa).gridArea;
+        fastTa.style.gridArea = ga && !ga.startsWith("auto") ? ga : "1 / 1";
+      }
+
+      const hiddenMirrors = [];
+      Array.from(nativeTa.parentElement.children).forEach((ch) => {
+        if (ch !== nativeTa && ch !== fastTa && getComputedStyle(ch).visibility === "hidden") {
+          ch.classList.add("ais-native-ta-hidden");
+          hiddenMirrors.push(ch);
+        }
+      });
+
+      nativeTa.classList.add("ais-native-ta-hidden");
+      nativeTa.parentElement.insertBefore(fastTa, nativeTa);
+
+      const pair = { nativeTa, fastTa, hiddenMirrors };
+      editFastMap.set(nativeTa, pair);
+      activeEditPairs.add(pair);
+
+      [
+        "beforeinput",
+        "keydown",
+        "keyup",
+        "keypress",
+        "textInput",
+        "compositionstart",
+        "compositionupdate",
+        "compositionend"
+      ].forEach((evtName) => {
+        fastTa.addEventListener(evtName, (e) => {
+          if (evtName === "keydown" && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
+            if (nativeTa.value !== fastTa.value) setNativeTextareaValue(nativeTa, fastTa.value);
+            return;
+          }
+          e.stopPropagation();
+        });
+      });
+
+      fastTa.addEventListener("input", (e) => {
+        e.stopPropagation();
+        if (e.inputType && e.inputType.startsWith("delete")) {
+          clearTimeout(shrinkResizeTimer);
+          shrinkResizeTimer = setTimeout(() => _aisSmartResize(fastTa, true), 180);
+        } else {
+          _aisSmartResize(fastTa, false);
+        }
+      });
+
+      fastTa.addEventListener("blur", () => {
+        if (nativeTa.isConnected && nativeTa.value !== fastTa.value) {
+          setNativeTextareaValue(nativeTa, fastTa.value);
+        }
+      });
+
+      if (AISPro.Bidi) AISPro.Bidi.processRoot(nativeTa.parentElement);
+      _aisSmartResize(fastTa, true);
+      if (wasFocused || document.activeElement === nativeTa) {
+        requestAnimationFrame(() => {
+          if (fastTa.isConnected) fastTa.focus();
+        });
+      }
+    }
+  }
+
   function syncInlineFastInput(enabled) {
+    syncEditFastInputs(Boolean(enabled && isInChatView()));
     if (!enabled || !isInChatView()) {
       teardownInlineFastInput();
       return;
@@ -584,9 +729,19 @@
 
     isGlobalStreaming,
 
+    syncEditFastInputsNow() {
+      const s = AISPro.settings;
+      syncEditFastInputs(Boolean(s.enabled && s.perfFastInputBox && isInChatView()));
+    },
+
     syncInputOptimization() {
-      if (!AISPro.settings.enabled) return;
+      if (!AISPro.settings.enabled) {
+        teardownEditFastInputs();
+        teardownInlineFastInput();
+        return;
+      }
       ensureGlobalDebounceShield();
+      syncInlineFastInput(Boolean(AISPro.settings.perfFastInputBox));
     },
 
     toggleTurnShorten(turn) {

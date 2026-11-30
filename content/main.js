@@ -108,6 +108,11 @@
           for (let j = 0; j < m.addedNodes.length; j++) {
             const added = m.addedNodes[j];
             if (added.nodeType !== 1 || added.closest(OWN_UI_SELECTOR)) continue;
+            if (added.matches && added.matches("textarea:not(.ais-inline-fast-ta)")) {
+              requestAnimationFrame(() => AISPro.Performance?.syncEditFastInputsNow?.());
+            } else if (added.querySelector && added.querySelector("textarea:not(.ais-inline-fast-ta)")) {
+              requestAnimationFrame(() => AISPro.Performance?.syncEditFastInputsNow?.());
+            }
             if (
               added.matches &&
               added.matches("ms-chat-turn, ms-cmark-node, ms-text-chunk")

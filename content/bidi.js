@@ -132,7 +132,7 @@
   }
 
   function syncEditTextareaHeight(ta) {
-    if (!ta || !ta.isConnected || !ta.closest("ms-chat-turn")) return;
+    if (!ta || !ta.isConnected || ta.classList.contains("ais-inline-fast-ta") || !ta.closest("ms-chat-turn")) return;
     const adjust = () => {
       if (!ta.isConnected) return;
       ta.style.height = "auto";
@@ -161,7 +161,18 @@
       syncEditTextareaHeight(ta);
     };
 
-    ta.addEventListener("input", update, { passive: true });
+    const debouncedUpdate = AISPro.debounce(update, 140);
+    ta.addEventListener(
+      "input",
+      () => {
+        if ((ta.value || "").length <= 32) {
+          update();
+        } else {
+          debouncedUpdate();
+        }
+      },
+      { passive: true }
+    );
     ta.addEventListener("focus", () => syncEditTextareaHeight(ta), { passive: true });
     update();
   }

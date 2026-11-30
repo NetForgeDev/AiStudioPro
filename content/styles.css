@@ -50,7 +50,7 @@ body.ais-pro-enabled.ais-pro-font-input textarea[aria-label*="Type"] {
 body.ais-pro-enabled.ais-pro-font-input ms-chat-turn textarea {
   font-family: var(--ais-font-stack) !important;
   overflow-y: auto !important;
-  min-height: 72px !important;
+  min-height: 28px !important;
   max-height: 55vh !important;
   box-sizing: border-box !important;
 }
@@ -388,27 +388,30 @@ body.ais-pro-enabled ms-chat-turn {
   gap: 2px;
   padding: 2px;
   border-radius: 999px;
-  background: var(--ais-surface-card);
+  background: var(--ais-surface);
   backdrop-filter: blur(8px);
   border: 1px solid var(--ais-border);
-  opacity: 0.35;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  pointer-events: none;
   transition: opacity 0.16s ease, border-color 0.16s ease;
 }
 
 .ais-turn-controls-top {
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: -9px;
+  right: 132px;
 }
 
 .ais-turn-controls-bottom {
-  bottom: 6px;
+  bottom: -9px;
   right: 16px;
 }
 
 ms-chat-turn:hover .ais-turn-controls,
-.ais-turn-controls:hover {
+.ais-turn-controls:hover,
+.ais-turn-controls:focus-within {
   opacity: 1;
+  pointer-events: auto;
   border-color: rgba(138, 180, 248, 0.45);
 }
 
@@ -612,6 +615,16 @@ textarea.ais-inline-fast-ta::placeholder {
   font-family: inherit !important;
 }
 
+textarea.ais-inline-fast-ta.ais-edit-fast-ta {
+  min-height: 28px;
+  max-height: 55vh;
+  align-self: start;
+}
+
+body.ais-perf-input-iso ms-chat-turn:has(.ais-edit-fast-ta) {
+  contain: layout style;
+}
+
 /* =========================================================
    5. NATIVE TOP HEADER DOCK & SETTINGS MODAL
    ========================================================= */
@@ -647,6 +660,15 @@ textarea.ais-inline-fast-ta::placeholder {
 .ais-header-pro-btn:hover {
   background: rgba(138, 180, 248, 0.18);
   color: var(--ais-accent);
+}
+
+.ais-header-pro-btn.has-update {
+  color: #fbbc04;
+}
+
+.ais-fab-dot.is-update {
+  background: #fbbc04;
+  box-shadow: 0 0 8px #fbbc04;
 }
 
 .ais-fab-dot {
@@ -738,6 +760,64 @@ textarea.ais-inline-fast-ta::placeholder {
   border-radius: 999px;
   background: rgba(138, 180, 248, 0.16);
   color: var(--ais-accent);
+}
+
+.ais-version-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ais-border);
+  background: rgba(128, 128, 128, 0.12);
+  color: var(--ais-text-muted);
+}
+
+.ais-version-pill.has-update {
+  border-color: rgba(251, 188, 4, 0.45);
+  background: rgba(251, 188, 4, 0.14);
+  color: #fbbc04;
+  cursor: pointer;
+}
+
+.ais-bulk-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  direction: ltr;
+}
+
+.ais-bulk-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ais-border);
+}
+
+.ais-update-banner {
+  border: 1px solid rgba(251, 188, 4, 0.35);
+  background: rgba(251, 188, 4, 0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ais-update-notes {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.24);
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ais-text);
+  white-space: pre-wrap;
+  max-height: 160px;
+  overflow-y: auto;
 }
 
 .ais-modal-close {

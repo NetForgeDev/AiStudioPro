@@ -15,6 +15,8 @@
   const elFixNested = document.getElementById("opt-fix-nested");
   const elPerfShield = document.getElementById("opt-perf-shield");
   const elStatus = document.getElementById("status-msg");
+  const elVersion = document.getElementById("popup-version");
+  const elUpdateLink = document.getElementById("popup-update-link");
 
   function setStatus(text) {
     elStatus.textContent = text;
@@ -73,9 +75,29 @@
     }
   }
 
+  function renderUpdatePill(info, ignoredVersion) {
+    if (!elUpdateLink) return;
+    if (info && info.hasUpdate && info.latestVersion && info.latestVersion !== ignoredVersion) {
+      elUpdateLink.textContent = `Update available: v${info.latestVersion} ↗`;
+      elUpdateLink.href = info.releaseUrl || "https://github.com/NetForgeDev/AiStudioPro/releases/latest";
+      elUpdateLink.style.display = "inline-block";
+    } else {
+      elUpdateLink.style.display = "none";
+    }
+  }
+
   async function init() {
+    if (elVersion && chrome.runtime && chrome.runtime.getManifest) {
+      elVersion.textContent = "v" + chrome.runtime.getManifest().version;
+    }
     const stored = await chrome.storage.local.get(null);
     currentSettings = Object.assign({}, DEFAULTS, stored);
+    renderUpdatePill(stored.aisUpdateInfo, stored.aisIgnoredUpdateVersion || "");
+    chrome.runtime.sendMessage({ type: "GET_UPDATE_STATUS" }).then((res) => {
+      if (res && res.ok && res.info) {
+        renderUpdatePill(res.info, stored.aisIgnoredUpdateVersion || "");
+      }
+    }).catch(() => {});
 
     elEnabled.checked = Boolean(currentSettings.enabled);
     elFontSize.value = String(currentSettings.fontSize || 15);

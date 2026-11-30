@@ -6,6 +6,54 @@
   let modalBackdrop = null;
   let cachedSystemFonts = [];
   let activeTab = "typography";
+  let cachedUpdateInfo = null;
+  let ignoredUpdateVersion = "";
+  let updateCheckStarted = false;
+
+  const CURRENT_VERSION =
+    (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest
+      ? chrome.runtime.getManifest().version
+      : "") || "1.2.0";
+
+  function isUpdateAvailable() {
+    return Boolean(
+      cachedUpdateInfo &&
+        cachedUpdateInfo.hasUpdate &&
+        cachedUpdateInfo.latestVersion &&
+        cachedUpdateInfo.latestVersion !== ignoredUpdateVersion
+    );
+  }
+
+  async function initUpdateState() {
+    if (updateCheckStarted) return;
+    updateCheckStarted = true;
+    try {
+      const local = await chrome.storage.local.get(["aisUpdateInfo", "aisIgnoredUpdateVersion"]);
+      if (local.aisUpdateInfo) cachedUpdateInfo = local.aisUpdateInfo;
+      if (local.aisIgnoredUpdateVersion) ignoredUpdateVersion = local.aisIgnoredUpdateVersion;
+      syncHeaderDock();
+
+      const res = await chrome.runtime.sendMessage({ type: "GET_UPDATE_STATUS" });
+      if (res && res.ok && res.info) {
+        cachedUpdateInfo = res.info;
+        syncHeaderDock();
+      }
+    } catch (_) {}
+  }
+
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local") return;
+      if (changes.aisUpdateInfo) {
+        cachedUpdateInfo = changes.aisUpdateInfo.newValue || null;
+        syncHeaderDock();
+      }
+      if (changes.aisIgnoredUpdateVersion) {
+        ignoredUpdateVersion = changes.aisIgnoredUpdateVersion.newValue || "";
+        syncHeaderDock();
+      }
+    });
+  }
 
   async function fetchSystemFonts() {
     if (cachedSystemFonts.length > 0) return cachedSystemFonts;
@@ -291,11 +339,17 @@
           </div>
           ${makeToggle("ais-opt-header-btn", s.showHeaderButtons !== false)}
         </div>
-        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+        <div class="ais-bulk-grid">
           <button type="button" id="ais-btn-collapse-code" class="ais-btn">Collapse All Code</button>
           <button type="button" id="ais-btn-expand-code" class="ais-btn">Expand All Code</button>
           <button type="button" id="ais-btn-collapse-turns" class="ais-btn">Shorten All Messages</button>
           <button type="button" id="ais-btn-expand-turns" class="ais-btn">Expand All Messages</button>
+        </div>
+        <div class="ais-bulk-footer">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="ais-version-pill">v${AISPro.escapeHtml(CURRENT_VERSION)}</span>
+            <button type="button" id="ais-btn-check-updates" class="ais-btn">Check for Updates</button>
+          </div>
           <button type="button" id="ais-btn-reset" class="ais-btn">Reset Defaults</button>
         </div>
       </div>
@@ -496,6 +550,32 @@
         AISPro.Performance?.expandAllTurns();
         AISPro.showToast("All messages expanded.");
       });
+      document.getElementById("ais-btn-check-updates")?.addEventListener("click", async () => {
+        const btn = document.getElementById("ais-btn-check-updates");
+        if (btn) btn.textContent = "Checking...";
+        try {
+          const res = await chrome.runtime.sendMessage({ type: "CHECK_FOR_UPDATES" });
+          if (res && res.info) {
+            cachedUpdateInfo = res.info;
+            ignoredUpdateVersion = "";
+            await chrome.storage.local.set({ aisIgnoredUpdateVersion: "" });
+            syncHeaderDock();
+            renderModalBody();
+            if (res.throttled) {
+              AISPro.showToast("Checked recently — showing cached status.");
+            } else if (res.info.hasUpdate) {
+              AISPro.showToast(`Update available: v${res.info.latestVersion}`);
+            } else {
+              AISPro.showToast(`You are up to date (v${CURRENT_VERSION}).`);
+            }
+          } else {
+            AISPro.showToast("Could not reach GitHub right now.");
+          }
+        } catch (_) {
+          AISPro.showToast("Update check failed.");
+        }
+      });
+
       document.getElementById("ais-btn-reset")?.addEventListener("click", async () => {
         await AISPro.resetSettings();
         renderModalBody();
@@ -504,11 +584,38 @@
     }
   }
 
+  function renderUpdateBannerHtml() {
+    if (!isUpdateAvailable()) return "";
+    const info = cachedUpdateInfo;
+    const notes = AISPro.escapeHtml(info.releaseNotes || "New improvements and bug fixes available on GitHub.");
+    const url = AISPro.escapeHtml(info.releaseUrl || "https://github.com/NetForgeDev/AiStudioPro/releases/latest");
+    return `
+      <div class="ais-update-banner" dir="ltr">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <strong style="font-size:13px; color:#fbbc04;">New Update Available: v${AISPro.escapeHtml(info.latestVersion)} (Current: v${AISPro.escapeHtml(CURRENT_VERSION)})</strong>
+          <button type="button" id="ais-btn-dismiss-update" class="ais-btn" style="padding:3px 9px; font-size:11px;">Ignore</button>
+        </div>
+        <pre class="ais-update-notes">${notes}</pre>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <a href="${url}" target="_blank" rel="noopener noreferrer" class="ais-btn ais-btn-primary" style="text-decoration:none;">Download on GitHub</a>
+        </div>
+      </div>
+    `;
+  }
+
   function renderModalBody() {
     if (!modalBackdrop) return;
     const contentEl = modalBackdrop.querySelector(".ais-modal-content");
     if (!contentEl) return;
-    contentEl.innerHTML = renderTabContent(activeTab, AISPro.settings);
+    contentEl.innerHTML = renderUpdateBannerHtml() + renderTabContent(activeTab, AISPro.settings);
+    document.getElementById("ais-btn-dismiss-update")?.addEventListener("click", async () => {
+      if (cachedUpdateInfo && cachedUpdateInfo.latestVersion) {
+        ignoredUpdateVersion = cachedUpdateInfo.latestVersion;
+        await chrome.storage.local.set({ aisIgnoredUpdateVersion: ignoredUpdateVersion });
+        syncHeaderDock();
+        renderModalBody();
+      }
+    });
     bindTabEvents(activeTab);
   }
 
@@ -600,7 +707,25 @@
     return { container: barRoot, beforeEl: null };
   }
 
+  function updateHeaderProBadge() {
+    if (!headerDockEl || !headerDockEl.isConnected) return;
+    const proBtn = headerDockEl.querySelector(".ais-header-pro-btn");
+    if (!proBtn) return;
+    const hasUpd = isUpdateAvailable();
+    proBtn.classList.toggle("has-update", hasUpd);
+    const dot = proBtn.querySelector(".ais-fab-dot");
+    if (dot) dot.classList.toggle("is-update", hasUpd);
+    const label = proBtn.querySelector("span:last-child");
+    if (label) label.textContent = hasUpd ? "Pro ↑" : "Pro";
+    proBtn.title = hasUpd
+      ? `AiStudioPro v${CURRENT_VERSION} — Update v${cachedUpdateInfo.latestVersion} available!`
+      : `AiStudioPro v${CURRENT_VERSION} Settings`;
+    proBtn.setAttribute("aria-label", proBtn.title);
+  }
+
   function syncHeaderDock() {
+    initUpdateState();
+    queueMicrotask(updateHeaderProBadge);
     if (headerDockEl && !headerDockEl.isConnected) {
       headerDockEl = null;
     }
@@ -736,7 +861,8 @@
         <div class="ais-modal" role="dialog" aria-label="AI Studio Pro Settings">
           <div class="ais-modal-header">
             <div class="ais-modal-title">
-              <span>AI Studio Pro</span>
+              <span>AiStudioPro</span>
+              <span class="ais-version-pill ${isUpdateAvailable() ? "has-update" : ""}" title="Extension Version">v${AISPro.escapeHtml(CURRENT_VERSION)}${isUpdateAvailable() ? " • Update" : ""}</span>
               <span class="ais-modal-badge">Persian Fonts, Markdown &amp; Speed</span>
             </div>
             <button type="button" class="ais-modal-close" title="Close">✕</button>
