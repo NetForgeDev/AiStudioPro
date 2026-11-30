@@ -14,6 +14,36 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build release notes
+        run: |
+          TAG="${{ github.ref_name }}"
+          VER="${TAG#v}"
+          TAG_MSG="$(git for-each-ref --format='%(contents)' "refs/tags/$TAG" | sed '/^-----BEGIN PGP SIGNATURE-----/,$d' | sed -e 's/[[:space:]]*$//')"
+          CHANGELOG_SEC="$(awk -v ver="$VER" '
+            $0 ~ "^## \\[" ver "\\]" { flag=1; next }
+            /^## \[/ && flag { exit }
+            flag { print }
+          ' CHANGELOG.md)"
+
+          {
+            echo "## AiStudioPro $TAG"
+            echo ""
+            if [ -n "$TAG_MSG" ] && [ "$TAG_MSG" != "Release $TAG" ] && [ "$TAG_MSG" != "$TAG" ]; then
+              echo "$TAG_MSG"
+            elif [ -n "$CHANGELOG_SEC" ]; then
+              echo "$CHANGELOG_SEC"
+            else
+              echo "Upgrade Google AI Studio with custom Persian typography, smart RTL detection, long/nested Markdown repair, and lag-free performance optimizations."
+            fi
+            echo ""
+            echo "### Quick Install"
+            echo "1. Download \`AiStudioPro-$TAG.zip\` from **Assets** below and extract it."
+            echo "2. Open \`chrome://extensions\` in Chrome and enable **Developer mode**."
+            echo "3. Click **Load unpacked** and select the extracted folder."
+          } > release-body.md
 
       - name: Package extension ZIP
         run: |
@@ -27,13 +57,5 @@ jobs:
         with:
           name: AiStudioPro ${{ github.ref_name }}
           files: dist/AiStudioPro-${{ github.ref_name }}.zip
-          generate_release_notes: true
-          body: |
-            ## AiStudioPro ${{ github.ref_name }}
-
-            Upgrade Google AI Studio with custom Persian typography, smart RTL detection, long/nested Markdown repair, and lag-free performance optimizations.
-
-            ### Quick Install
-            1. Download `AiStudioPro-${{ github.ref_name }}.zip` from **Assets** below and extract it.
-            2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
-            3. Click **Load unpacked** and select the extracted `AiStudioPro` folder.
+          body_path: release-body.md
+          generate_release_notes: false
