@@ -243,7 +243,8 @@
       `;
     }
 
-    return `
+    if (tab === "performance") {
+      return `
       <div class="ais-card">
         <div class="ais-card-title">Lag Reduction (Scroll, Streaming &amp; Typing)</div>
         <div class="ais-row">
@@ -351,6 +352,58 @@
             <button type="button" id="ais-btn-check-updates" class="ais-btn">Check for Updates</button>
           </div>
           <button type="button" id="ais-btn-reset" class="ais-btn">Reset Defaults</button>
+        </div>
+      </div>
+    `;
+    }
+
+    const lastChecked =
+      cachedUpdateInfo && cachedUpdateInfo.checkedAt
+        ? new Date(cachedUpdateInfo.checkedAt).toLocaleString()
+        : "Not checked yet";
+    const updateStatusText = isUpdateAvailable()
+      ? `Update available: v${cachedUpdateInfo.latestVersion}`
+      : `Up to date (v${CURRENT_VERSION})`;
+
+    return `
+      <div class="ais-card">
+        <div class="ais-card-title">About AiStudioPro</div>
+        <div class="ais-row">
+          <div class="ais-row-label">
+            <strong>AiStudioPro v${AISPro.escapeHtml(CURRENT_VERSION)}</strong>
+            <small>${AISPro.escapeHtml(updateStatusText)} • Last checked: ${AISPro.escapeHtml(lastChecked)}</small>
+          </div>
+          <button type="button" id="ais-btn-about-check-updates" class="ais-btn ais-btn-primary">Check for Updates</button>
+        </div>
+        <div class="ais-row">
+          <div class="ais-row-label">
+            <strong>Author &amp; License</strong>
+            <small>Developed by NetForgeDev • Released under the MIT License</small>
+          </div>
+          <a href="https://github.com/NetForgeDev" target="_blank" rel="noopener noreferrer" class="ais-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.73.083-.73 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12z"/></svg>
+            <span>NetForgeDev</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="ais-card">
+        <div class="ais-card-title">Key Capabilities</div>
+        <ul class="ais-about-list">
+          <li>Custom Persian system fonts &amp; file uploads scoped cleanly away from code, emojis, and UI icons.</li>
+          <li>Smart ratio-based Persian RTL detection leaving English and LTR text untouched.</li>
+          <li>Long raw Markdown recovery &amp; nested Markdown code-block fence unification.</li>
+          <li>Zero-lag inline chat &amp; edit composers, live CountTokens shield, and offscreen turn hibernation.</li>
+          <li>Top-bar quick actions, per-message controls, and native-style code collapse / truncation.</li>
+        </ul>
+      </div>
+
+      <div class="ais-card">
+        <div class="ais-card-title">Project Links</div>
+        <div class="ais-about-links">
+          <a href="https://github.com/NetForgeDev/AiStudioPro" target="_blank" rel="noopener noreferrer" class="ais-btn">GitHub Repository</a>
+          <a href="https://github.com/NetForgeDev/AiStudioPro/releases" target="_blank" rel="noopener noreferrer" class="ais-btn">Releases &amp; Downloads</a>
+          <a href="https://github.com/NetForgeDev/AiStudioPro/issues" target="_blank" rel="noopener noreferrer" class="ais-btn">Report a Bug</a>
         </div>
       </div>
     `;
@@ -580,6 +633,32 @@
         await AISPro.resetSettings();
         renderModalBody();
         AISPro.showToast("Settings reset to defaults.");
+      });
+    } else if (tab === "about") {
+      document.getElementById("ais-btn-about-check-updates")?.addEventListener("click", async () => {
+        const btn = document.getElementById("ais-btn-about-check-updates");
+        if (btn) btn.textContent = "Checking...";
+        try {
+          const res = await chrome.runtime.sendMessage({ type: "CHECK_FOR_UPDATES" });
+          if (res && res.info) {
+            cachedUpdateInfo = res.info;
+            ignoredUpdateVersion = "";
+            await chrome.storage.local.set({ aisIgnoredUpdateVersion: "" });
+            syncHeaderDock();
+            renderModalBody();
+            if (res.throttled) {
+              AISPro.showToast("Checked recently — showing cached status.");
+            } else if (res.info.hasUpdate) {
+              AISPro.showToast(`Update available: v${res.info.latestVersion}`);
+            } else {
+              AISPro.showToast(`You are up to date (v${CURRENT_VERSION}).`);
+            }
+          } else {
+            AISPro.showToast("Could not reach GitHub right now.");
+          }
+        } catch (_) {
+          AISPro.showToast("Update check failed.");
+        }
       });
     }
   }
@@ -865,7 +944,12 @@
               <span class="ais-version-pill ${isUpdateAvailable() ? "has-update" : ""}" title="Extension Version">v${AISPro.escapeHtml(CURRENT_VERSION)}${isUpdateAvailable() ? " • Update" : ""}</span>
               <span class="ais-modal-badge">Persian Fonts, Markdown &amp; Speed</span>
             </div>
-            <button type="button" class="ais-modal-close" title="Close">✕</button>
+            <div class="ais-modal-header-actions">
+              <a class="ais-modal-icon-link" href="https://github.com/NetForgeDev" target="_blank" rel="noopener noreferrer" title="GitHub — NetForgeDev" aria-label="GitHub Profile">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.73.083-.73 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12z"/></svg>
+              </a>
+              <button type="button" class="ais-modal-close" title="Close">✕</button>
+            </div>
           </div>
           <div class="ais-modal-body">
             <nav class="ais-modal-nav">
@@ -873,6 +957,7 @@
               <button type="button" class="ais-nav-item ${activeTab === "bidi" ? "active" : ""}" data-tab="bidi">Smart BiDi / RTL</button>
               <button type="button" class="ais-nav-item ${activeTab === "markdown" ? "active" : ""}" data-tab="markdown">Markdown &amp; Nav</button>
               <button type="button" class="ais-nav-item ${activeTab === "performance" ? "active" : ""}" data-tab="performance">Speed &amp; Collapse</button>
+              <button type="button" class="ais-nav-item ${activeTab === "about" ? "active" : ""}" data-tab="about">About</button>
             </nav>
             <div class="ais-modal-content"></div>
           </div>

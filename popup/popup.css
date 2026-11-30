@@ -142,6 +142,32 @@ body {
   cursor: pointer;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-link {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #9aa0a6;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-decoration: none;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.icon-link:hover {
+  color: #8ab4f8;
+  background: rgba(138, 180, 248, 0.14);
+  border-color: rgba(138, 180, 248, 0.35);
+}
+
 .switch {
   position: relative;
   width: 40px;
@@ -226,5 +252,9 @@ body {
   text-align: center;
   font-size: 11px;
   color: #8ab4f8;
-  min-height: 15px;
+  padding-top: 2px;
+}
+
+.status:empty {
+  display: none;
 }

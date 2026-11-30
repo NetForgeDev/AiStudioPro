@@ -835,6 +835,54 @@ body.ais-perf-input-iso ms-chat-turn:has(.ais-edit-fast-ta) {
   background: rgba(128, 128, 128, 0.26);
 }
 
+.ais-modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ais-modal-icon-link {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--ais-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ais-modal-icon-link:hover {
+  background: rgba(138, 180, 248, 0.2);
+  color: var(--ais-accent);
+}
+
+.ais-about-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--ais-text-muted);
+  line-height: 1.5;
+}
+
+.ais-about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ais-about-links a {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .ais-modal-body {
   display: flex;
   flex: 1;
