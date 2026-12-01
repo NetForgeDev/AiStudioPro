@@ -2,6 +2,35 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.3.0] - 2026-12-01
+
+### Changed
+- Refactored `performance.js` and `settings-ui.js` into cleaner, DRY, modular helpers (eliminated dead/duplicate code and unified inline chat & edit composer isolation).
+- Moved version badge, update checker, and `Reset Defaults` cleanly into the `About` tab, keeping `Speed & Collapse` focused.
+
+### Fixed
+- Eliminated scroll lag by removing wildcard (`*`) / `:has()` CSS selectors, removing GPU-heavy `mask-image` layers on truncated code/messages, pausing `MutationObserver` & BiDi during active scroll, and chunking offscreen turn wake-ups.
+- Fixed `Hibernate Offscreen Messages` initial freeze by replacing synchronous `offsetHeight` reads with zero-reflow `IntersectionObserver` rect heights and batched `content-visibility: hidden`.
+- Fixed `Ctrl+Enter` sometimes wiping unsent prompts (prevented matching `"Rerun this turn"` buttons and verified send before clearing).
+- Fixed selected system & custom uploaded font display in both the extension popup and advanced settings modal (pins active font at the top).
+- Fixed inline fast composer teardown bug, added clipboard image/file paste forwarding to native input, and stopped plain `Enter` from unlocking live token counting.
+
+## [1.3.0] - 2026-12-01
+
+### Added
+- Cleanly refactored `performance.js` and `settings-ui.js` using shared DRY helpers for both chat composer and edit textareas.
+- Image/file clipboard paste forwarding inside inline Fast Input so pasting screenshots uploads natively.
+- Non-blocking chunked offscreen turn hibernation using `entry.boundingClientRect.height` (zero layout thrashing freeze on load).
+
+### Improved
+- Pinned active system font (and custom uploaded font) at the top of both the popup and settings font pickers so selected fonts are never truncated on systems with 150+ fonts.
+- Moved version badge, update checker, and `Reset Defaults` exclusively into the `About` tab for a cleaner `Speed & Collapse` view.
+- Removed `backdrop-filter` GPU surfaces and heavy `:has()` selectors from per-turn controls for smoother scrolling.
+
+### Fixed
+- Fixed inline Fast Input teardown on secondary sync passes (`width === 0` on hidden native textarea) and stopped plain `Enter` from triggering live `CountTokens`.
+- Fixed CSS selector leakage (`[class*="recent"]` matching `.ais-turn-recent`) and protected icon/symbol spans from font overrides.
+
 ## [1.2.1] - 2026-11-30
 
 ### Added

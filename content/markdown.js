@@ -486,8 +486,13 @@
   }
 
   function isTurnStreaming(turn) {
-    if (!turn) return false;
-    return Boolean(turn.querySelector('[aria-label*="Stop"], .streaming, mat-spinner'));
+    if (!turn || !turn.isConnected) return false;
+    if (turn.querySelector('[aria-label*="Stop"], .streaming, mat-spinner')) return true;
+    if (AISPro.Performance && AISPro.Performance.isGlobalStreaming && AISPro.Performance.isGlobalStreaming()) {
+      const turns = document.querySelectorAll("ms-chat-turn");
+      if (turns.length > 0 && turns[turns.length - 1] === turn) return true;
+    }
+    return false;
   }
 
   function injectTurnControls(scope) {

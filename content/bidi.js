@@ -23,7 +23,7 @@
     "ms-chat-turn ms-cmark-node blockquote",
     "ms-chat-turn ms-cmark-node td",
     "ms-chat-turn ms-cmark-node th",
-    "ms-chat-turn ms-text-chunk:not(:has(ms-cmark-node))",
+    "ms-chat-turn ms-text-chunk",
     ".ais-repaired-md p",
     ".ais-repaired-md li",
     ".ais-repaired-md ul",
@@ -54,7 +54,6 @@
     "ms-chat-turn textarea",
     'textarea[aria-label*="Type"]',
     "textarea[placeholder]",
-    ".ais-fast-input-ta",
     ".ais-inline-fast-ta",
     "ms-toolbar input",
     "header input",
@@ -102,6 +101,7 @@
    * Applies RTL strictly when text is Persian; leaves English/LTR completely untouched.
    */
   function syncRtlOnly(el, shouldBeRtl) {
+    if (!el || (el.closest && el.closest("button, ms-chat-turn-options"))) return;
     if (shouldBeRtl) {
       if (el.getAttribute("data-ais-dir") !== "rtl") {
         el.setAttribute("data-ais-dir", "rtl");
@@ -115,9 +115,10 @@
 
   function processElement(el, threshold) {
     if (!el || !el.isConnected) return;
+    if (el.tagName === "MS-TEXT-CHUNK" && el.querySelector("ms-cmark-node")) return;
     if (
       el.closest(
-        "ms-code-block, pre, code, .ais-code-wrapper, .ais-modal-backdrop, .ais-header-dock, .ais-turn-controls, .ais-turn-showmore-bar, .ais-turn-collapse-bar"
+        "ms-code-block, pre, code, button, ms-chat-turn-options, .ais-code-wrapper, .ais-modal-backdrop, .ais-header-dock, .ais-turn-controls, .ais-turn-showmore-bar, .ais-turn-collapse-bar"
       )
     ) {
       return;

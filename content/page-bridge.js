@@ -25,9 +25,9 @@
   window.addEventListener(
     "keydown",
     (e) => {
-      if ((e.key === "Enter" && !e.shiftKey) || ((e.ctrlKey || e.metaKey) && e.key === "Enter")) {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         const el = e.target;
-        if (el && el.tagName === "TEXTAREA" && !el.closest(".ais-fast-input-wrap, .ais-modal-backdrop")) {
+        if (el && el.tagName === "TEXTAREA" && !el.closest(".ais-modal-backdrop")) {
           openAllowWindow(2800);
         }
       }

@@ -14,10 +14,10 @@
 /* =========================================================
    1. TARGETED PERSIAN TYPOGRAPHY (NO CODE / NO ICONS / NO EMOJI)
    ========================================================= */
-body.ais-pro-enabled ms-chat-turn ms-text-chunk:not(:has(ms-cmark-node)),
+body.ais-pro-enabled ms-chat-turn ms-text-chunk,
 body.ais-pro-enabled ms-chat-turn ms-text-chunk ms-cmark-node :is(
   p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, a
-):not(ms-code-block):not(ms-code-block *):not(.ais-code-wrapper):not(.ais-code-wrapper *) {
+) {
   font-family: var(--ais-font-stack) !important;
 }
 
@@ -55,39 +55,29 @@ body.ais-pro-enabled.ais-pro-font-input ms-chat-turn textarea {
   box-sizing: border-box !important;
 }
 
-body.ais-pro-enabled ms-chat-turn :has(> textarea) {
+body.ais-pro-enabled ms-chat-turn .ais-edit-wrapper {
   height: auto !important;
   max-height: none !important;
 }
 
-/* Top Chat Title, History Page & Floating RECENT History Popover (strictly excluding icons) */
+/* Top Chat Title, History Page & Floating RECENT Popover (zero wildcards, zero icon hits) */
 body.ais-pro-enabled.ais-pro-font-ui-text :is(
-  ms-header-root :is(h1, h2, span, div, input, button, a),
-  ms-page-header :is(h1, h2, span, div, input, button, a),
-  ms-toolbar :is(h1, h2, span, div, input, button, a),
-  header :is(h1, h2, span, div, input, button, a),
-  [class*="toolbar"] :is(h1, input, [class*="title"]),
-  [class*="header"] :is(h1, input, [class*="title"]),
-  [class*="prompt-title"],
-  [class*="prompt-title"] *,
-  [class*="title-input"],
-  [data-test-id*="title"],
-  [data-test-id*="title"] *,
-  .cdk-overlay-pane :is(a, button, span, div, p),
-  ms-navbar :is(a, span, div, p),
-  ms-sidenav :is(a, span, div, p),
-  nav :is(a, span, div, p),
-  mat-nav-list :is(a, span, div, p),
+  ms-header-root h1,
+  ms-header-root input,
+  ms-page-header h1,
+  ms-page-header input,
+  ms-toolbar h1,
+  ms-toolbar input,
+  .prompt-title,
+  .title-input,
+  .cdk-overlay-pane a[href*="/prompts/"],
+  .cdk-overlay-pane .mat-mdc-menu-item-text,
+  .cdk-overlay-pane .mdc-list-item__primary-text,
   a[href*="/prompts/"],
-  a[href*="/prompts/"] *,
-  [class*="history"] :is(a, span, div, p),
-  [class*="recent"] :is(a, span, div, p),
-  [class*="prompt-list"] :is(a, span, div, p, td, h1, h2, h3),
-  ms-prompt-history *,
-  ms-prompt-list :is(a, span, div, p, td, h1, h2, h3),
-  ms-library :is(a, span, div, p, td, h1, h2, h3),
-  table.mat-mdc-table :is(td, a, span, div)
-):not(mat-icon):not(mat-icon *):not(.material-icons):not(.material-symbols-outlined):not(.material-symbols-rounded):not(.material-symbols-sharp):not([class*="material-symbols"]):not([class*="google-symbols"]):not(pre):not(pre *):not(code):not(code *):not(.ais-header-dock):not(.ais-header-dock *):not(.ais-modal-backdrop):not(.ais-modal-backdrop *) {
+  ms-prompt-list td,
+  ms-library td,
+  table.mat-mdc-table td
+) {
   font-family: var(--ais-font-stack) !important;
 }
 
@@ -389,7 +379,6 @@ body.ais-pro-enabled ms-chat-turn {
   padding: 2px;
   border-radius: 999px;
   background: var(--ais-surface);
-  backdrop-filter: blur(8px);
   border: 1px solid var(--ais-border);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
   opacity: 0;
@@ -459,14 +448,11 @@ body.ais-perf-input-iso .prompt-input-wrapper {
   contain: layout style;
 }
 
-/* Offscreen turn hibernation (keeps exact measured height, frees layout & paint) */
+/* Offscreen turn hibernation (keeps exact measured height without triggering ResizeObserver jump) */
 ms-chat-turn.ais-turn-hibernated {
   contain: strict !important;
+  content-visibility: hidden !important;
   overflow: hidden !important;
-}
-
-ms-chat-turn.ais-turn-hibernated > * {
-  display: none !important;
 }
 
 /* Lightweight code streaming: skip per-token color repaints while actively streaming */
@@ -509,8 +495,6 @@ ms-chat-turn.ais-turn-truncated {
 ms-chat-turn.ais-turn-truncated > :not(.ais-turn-showmore-bar):not(.ais-turn-controls) {
   max-height: 240px !important;
   overflow: hidden !important;
-  mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
 }
 
 .ais-turn-showmore-bar {
@@ -536,7 +520,6 @@ ms-chat-turn.ais-turn-truncated > :not(.ais-turn-showmore-bar):not(.ais-turn-con
   border-radius: 999px;
   border: 1px solid var(--ais-border);
   background: var(--ais-surface);
-  backdrop-filter: blur(8px);
   color: var(--ais-accent);
   font-family: "Inter", system-ui, sans-serif !important;
   font-size: 11.5px !important;
@@ -557,8 +540,6 @@ ms-chat-turn.ais-turn-truncated > :not(.ais-turn-showmore-bar):not(.ais-turn-con
   max-height: 175px !important;
   overflow: hidden !important;
   position: relative;
-  mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
 }
 
 .ais-code-showmore-bar {
@@ -621,7 +602,7 @@ textarea.ais-inline-fast-ta.ais-edit-fast-ta {
   align-self: start;
 }
 
-body.ais-perf-input-iso ms-chat-turn:has(.ais-edit-fast-ta) {
+body.ais-perf-input-iso ms-chat-turn.ais-turn-editing {
   contain: layout style;
 }
 
@@ -786,15 +767,6 @@ body.ais-perf-input-iso ms-chat-turn:has(.ais-edit-fast-ta) {
   direction: ltr;
 }
 
-.ais-bulk-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--ais-border);
-}
 
 .ais-update-banner {
   border: 1px solid rgba(251, 188, 4, 0.35);

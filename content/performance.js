@@ -2,21 +2,59 @@
   "use strict";
 
   const AISPro = (root.__AISPro = root.__AISPro || {});
+  const ISOLATED_TYPING_EVENTS = [
+    "beforeinput",
+    "keydown",
+    "keyup",
+    "keypress",
+    "textInput",
+    "compositionstart",
+    "compositionupdate",
+    "compositionend"
+  ];
+  function findComposerSendButton() {
+    const direct = document.querySelectorAll(
+      "ms-run-button button, button.run-button, ms-prompt-input-wrapper button[type='submit'], footer button[type='submit']"
+    );
+    for (let i = 0; i < direct.length; i++) {
+      const btn = direct[i];
+      if (!btn.closest("ms-chat-turn") && btn.offsetParent !== null) return btn;
+    }
+    const allBtns = document.querySelectorAll("button[aria-label]");
+    for (let i = 0; i < allBtns.length; i++) {
+      const btn = allBtns[i];
+      if (btn.closest("ms-chat-turn, .ais-modal-backdrop, .ais-header-dock")) continue;
+      const label = (btn.getAttribute("aria-label") || "").trim();
+      if (/^(?:run|send)\b/i.test(label) && btn.offsetParent !== null) {
+        return btn;
+      }
+    }
+    return null;
+  }
+
+  function isButtonDisabled(btn) {
+    return !btn || Boolean(btn.disabled) || btn.getAttribute("aria-disabled") === "true";
+  }
+
   let handledCodes = new WeakSet();
   let codeAttempts = new WeakMap();
   let handledTurns = new WeakSet();
-  let inlineFastTa = null;
-  let inlineNativeTa = null;
-  let globalShieldBound = false;
+  let observedHibernateTurns = new WeakSet();
+  const editFastMap = new WeakMap();
+  const activeEditPairs = new Set();
+
+  let inlineFastPair = null;
+  let hibernateObserver = null;
   let activeDebounceTa = null;
-  let debounceTimer = null;
   let lastTurnCount = -1;
   let isUserScrolling = false;
-  let scrollIdleTimer = null;
-  let codeRetryTimer = null;
   let wasGlobalStreaming = false;
-  let hibernateObserver = null;
-  let observedHibernateTurns = new WeakSet();
+  let globalHooksBound = false;
+
+  let scrollIdleTimer = null;
+  let debounceTimer = null;
+  let codeRetryTimer = null;
+  let shrinkResizeTimer = null;
 
   window.addEventListener(
     "scroll",
@@ -32,9 +70,7 @@
 
   function isGlobalStreaming() {
     return Boolean(
-      document.querySelector(
-        'button[aria-label*="Stop" i], [data-test-id*="stop" i], ms-run-button .stop-icon'
-      )
+      document.querySelector('button[aria-label*="Stop" i], [data-test-id*="stop" i], ms-run-button .stop-icon')
     );
   }
 
@@ -52,37 +88,35 @@
     );
   }
 
-  let shrinkResizeTimer = null;
-  function _aisSmartResize(ta, allowShrink = false) {
-    if (!ta || !ta.isConnected) return;
-    const maxH = Math.round(window.innerHeight * 0.42);
-    if (allowShrink) {
-      ta.style.height = "auto";
-      ta.style.height = Math.min(ta.scrollHeight, maxH) + "px";
-      return;
+  function isNativeComposerTextarea(el) {
+    if (!el || el.tagName !== "TEXTAREA") return false;
+    if (el.classList.contains("ais-inline-fast-ta") || el.closest(".ais-modal-backdrop, ms-chat-turn")) {
+      return false;
     }
-    if (ta.scrollHeight > ta.clientHeight + 2) {
-      ta.style.height = Math.min(ta.scrollHeight, maxH) + "px";
-    }
+    return Boolean(
+      el.closest("ms-autosize-textarea, ms-prompt-input-wrapper, footer, .prompt-input-wrapper") ||
+        /type|prompt/i.test(el.getAttribute("aria-label") || "")
+    );
   }
-  try { resizeInlineTa = _aisSmartResize; } catch (_) {}
 
-  function findNativePromptTextarea() {
+  function findNativeComposerTextarea() {
     const candidates = document.querySelectorAll(
-      'ms-prompt-input-wrapper textarea:not(.ais-inline-fast-ta), footer textarea:not(.ais-inline-fast-ta), .prompt-input-wrapper textarea:not(.ais-inline-fast-ta), textarea[aria-label*="Type"]:not(.ais-inline-fast-ta)'
+      "ms-autosize-textarea textarea, ms-prompt-input-wrapper textarea, .prompt-input-wrapper textarea, footer textarea, textarea[placeholder], textarea[aria-label]"
     );
     for (let i = 0; i < candidates.length; i++) {
-      if (!candidates[i].closest(".ais-modal-backdrop, ms-chat-turn")) {
-        return candidates[i];
+      const el = candidates[i];
+      if (el.classList.contains("ais-inline-fast-ta") || el.closest("ms-chat-turn, .ais-modal-backdrop")) {
+        continue;
+      }
+      if (el.classList.contains("ais-native-ta-hidden")) {
+        return el;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 120 && rect.top > window.innerHeight * 0.35) {
+        return el;
       }
     }
     return null;
-  }
-
-  function findNativeSendButton() {
-    return document.querySelector(
-      'button[aria-label*="Run"], button[aria-label*="Send"], button.run-button, ms-run-button button'
-    );
   }
 
   function setNativeTextareaValue(ta, value) {
@@ -98,13 +132,17 @@
     ta.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  function isNativeComposerTextarea(el) {
-    if (!el || el.tagName !== "TEXTAREA") return false;
-    if (el.closest(".ais-fast-input-wrap, .ais-modal-backdrop, ms-chat-turn")) return false;
-    return Boolean(
-      el.closest("ms-prompt-input-wrapper, footer, .prompt-input-wrapper") ||
-        /type/i.test(el.getAttribute("aria-label") || "")
-    );
+  function smartResizeTextarea(ta, maxRatio, allowShrink = false) {
+    if (!ta || !ta.isConnected) return;
+    const maxH = Math.round(window.innerHeight * maxRatio);
+    if (allowShrink) {
+      ta.style.height = "auto";
+      ta.style.height = Math.min(ta.scrollHeight, maxH) + "px";
+      return;
+    }
+    if (ta.scrollHeight > ta.clientHeight + 2) {
+      ta.style.height = Math.min(ta.scrollHeight, maxH) + "px";
+    }
   }
 
   function flushDebouncedComposer(allowTokenCount = false) {
@@ -121,11 +159,136 @@
     ta.dispatchEvent(ev);
   }
 
-  // Global window-capture shield: runs BEFORE Angular's listeners so token counting pauses while typing
-  function ensureGlobalDebounceShield() {
-    if (globalShieldBound) return;
-    globalShieldBound = true;
+  function syncPairToNative(pair, allowTokenCount = false) {
+    if (!pair || !pair.fastTa.isConnected || !pair.nativeTa.isConnected) return false;
+    if (allowTokenCount) {
+      window.dispatchEvent(new CustomEvent("ais-allow-token-count"));
+    }
+    if (pair.nativeTa.value !== pair.fastTa.value) {
+      setNativeTextareaValue(pair.nativeTa, pair.fastTa.value);
+    }
+    return true;
+  }
 
+  function teardownPair(pair) {
+    if (!pair) return;
+    if (pair.nativeTa.isConnected && pair.fastTa.isConnected) {
+      if (pair.nativeTa.value !== pair.fastTa.value) {
+        setNativeTextareaValue(pair.nativeTa, pair.fastTa.value);
+      }
+      pair.nativeTa.classList.remove("ais-native-ta-hidden");
+    }
+    if (pair.hiddenMirrors) {
+      pair.hiddenMirrors.forEach((m) => m.classList.remove("ais-native-ta-hidden"));
+    }
+    if (pair.editParent) pair.editParent.classList.remove("ais-edit-wrapper");
+    if (pair.editTurn) pair.editTurn.classList.remove("ais-turn-editing");
+    if (pair.fastTa.isConnected) pair.fastTa.remove();
+  }
+
+  function createIsolatedFastTextarea(nativeTa, opts) {
+    const parent = nativeTa.parentElement;
+    const wasFocused = document.activeElement === nativeTa;
+    const fastTa = document.createElement("textarea");
+    fastTa.className = opts.className;
+    fastTa.rows = opts.rows || 1;
+    fastTa.setAttribute("dir", "auto");
+    fastTa.placeholder = nativeTa.getAttribute("placeholder") || opts.fallbackPlaceholder || "";
+    fastTa.setAttribute("aria-label", nativeTa.getAttribute("aria-label") || opts.fallbackLabel || "Input");
+    fastTa.value = nativeTa.value || "";
+    fastTa.dataset.aisHasText = fastTa.value.trim().length > 0 ? "1" : "0";
+
+    const parentCs = getComputedStyle(parent);
+    if (parentCs.display.includes("grid")) {
+      const ga = getComputedStyle(nativeTa).gridArea;
+      fastTa.style.gridArea = ga && !ga.startsWith("auto") ? ga : "1 / 1";
+    }
+
+    const hiddenMirrors = [];
+    Array.from(parent.children).forEach((ch) => {
+      if (ch !== nativeTa && ch !== fastTa && getComputedStyle(ch).visibility === "hidden") {
+        ch.classList.add("ais-native-ta-hidden");
+        hiddenMirrors.push(ch);
+      }
+    });
+
+    const editTurn = opts.isEdit ? parent.closest("ms-chat-turn") : null;
+    if (opts.isEdit) {
+      parent.classList.add("ais-edit-wrapper");
+      if (editTurn) editTurn.classList.add("ais-turn-editing");
+    }
+
+    nativeTa.classList.add("ais-native-ta-hidden");
+    parent.insertBefore(fastTa, nativeTa);
+
+    ISOLATED_TYPING_EVENTS.forEach((evtName) => {
+      fastTa.addEventListener(evtName, (e) => {
+        if (evtName === "keydown" && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          if (opts.onSubmitShortcut) opts.onSubmitShortcut(e, fastTa);
+          return;
+        }
+        e.stopPropagation();
+      });
+    });
+
+    fastTa.addEventListener("input", (e) => {
+      e.stopPropagation();
+      if (e.inputType && e.inputType.startsWith("delete")) {
+        clearTimeout(shrinkResizeTimer);
+        shrinkResizeTimer = setTimeout(() => smartResizeTextarea(fastTa, opts.maxRatio, true), 180);
+      } else {
+        smartResizeTextarea(fastTa, opts.maxRatio, false);
+      }
+      if (opts.onInput) opts.onInput(fastTa);
+    });
+
+    fastTa.addEventListener("paste", (e) => {
+      const cd = e.clipboardData;
+      const hasFiles =
+        cd &&
+        ((cd.files && cd.files.length > 0) ||
+          (cd.items && Array.from(cd.items).some((it) => it.kind === "file")));
+      if (hasFiles && nativeTa.isConnected) {
+        e.preventDefault();
+        try {
+          const dt = new DataTransfer();
+          if (cd.files && cd.files.length > 0) {
+            for (let f = 0; f < cd.files.length; f++) dt.items.add(cd.files[f]);
+          } else {
+            Array.from(cd.items).forEach((it) => {
+              if (it.kind === "file") {
+                const file = it.getAsFile();
+                if (file) dt.items.add(file);
+              }
+            });
+          }
+          nativeTa.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+        } catch (_) {}
+        return;
+      }
+      requestAnimationFrame(() => smartResizeTextarea(fastTa, opts.maxRatio, true));
+    });
+
+    if (opts.onBlur) {
+      fastTa.addEventListener("blur", () => opts.onBlur(fastTa));
+    }
+
+    if (AISPro.Bidi) AISPro.Bidi.processRoot(parent);
+    smartResizeTextarea(fastTa, opts.maxRatio, true);
+    if (wasFocused || document.activeElement === nativeTa) {
+      requestAnimationFrame(() => {
+        if (fastTa.isConnected) fastTa.focus({ preventScroll: true });
+      });
+    }
+
+    return { nativeTa, fastTa, hiddenMirrors, editParent: opts.isEdit ? parent : null, editTurn };
+  }
+
+  function ensureGlobalInputHooks() {
+    if (globalHooksBound) return;
+    globalHooksBound = true;
+
+    // 1. Native composer debounce shield (active when inline fast input is OFF)
     window.addEventListener(
       "input",
       (e) => {
@@ -137,8 +300,6 @@
 
         const hasText = Boolean(ta.value && ta.value.trim().length > 0);
         const prevHasText = ta.dataset.aisHasText === "1";
-
-        // Allow empty <-> non-empty transition once so Send/Run button enables/disables cleanly
         if (hasText !== prevHasText) {
           ta.dataset.aisHasText = hasText ? "1" : "0";
           activeDebounceTa = null;
@@ -150,8 +311,6 @@
         e.stopImmediatePropagation();
         activeDebounceTa = ta;
         clearTimeout(debounceTimer);
-
-        // When Live Token Counting is disabled, do NOT fire periodic input timers while typing
         if (s.perfBlockLiveTokenCount === false) {
           debounceTimer = setTimeout(() => flushDebouncedComposer(false), 600);
         }
@@ -165,42 +324,9 @@
         if (!AISPro.settings.enabled || !AISPro.settings.perfDebounceInput) return;
         if (
           ((e.key === "Enter" && !e.shiftKey) || ((e.ctrlKey || e.metaKey) && e.key === "Enter")) &&
-          isNativeComposerTextarea(e.target)
+          isNativeComposerTextarea(e.target) &&
+          (activeDebounceTa || debounceTimer)
         ) {
-          if (activeDebounceTa || debounceTimer) {
-            flushDebouncedComposer(true);
-          }
-        }
-      },
-      true
-    );
-
-    window.addEventListener(
-      "pointerdown",
-      (e) => {
-        const runBtn =
-          e.target && e.target.closest
-            ? e.target.closest('button[aria-label*="Run" i], button[aria-label*="Send" i], button.run-button, ms-run-button button')
-            : null;
-        if (runBtn && inlineFastTa && inlineFastTa.isConnected && inlineNativeTa && inlineNativeTa.isConnected) {
-          setNativeTextareaValue(inlineNativeTa, inlineFastTa.value);
-          window.dispatchEvent(new CustomEvent("ais-allow-token-count"));
-          const submittedTa = inlineFastTa;
-          const nativeRef = inlineNativeTa;
-          setTimeout(() => {
-            if (
-              submittedTa.isConnected &&
-              (nativeRef.value === "" || isGlobalStreaming())
-            ) {
-              submittedTa.value = "";
-              submittedTa.dataset.aisHasText = "0";
-              resizeInlineFastTa(submittedTa);
-            }
-          }, 180);
-          return;
-        }
-        const btn = e.target && e.target.closest ? e.target.closest("button, ms-run-button") : null;
-        if (btn && (activeDebounceTa || debounceTimer)) {
           flushDebouncedComposer(true);
         }
       },
@@ -216,55 +342,54 @@
       },
       true
     );
-  }
 
-  function resizeInlineFastTa(ta) {
-    if (!ta || !ta.isConnected) return;
-    ta.style.height = "auto";
-    const maxH = Math.round(window.innerHeight * 0.42);
-    const targetH = Math.min(Math.max(ta.scrollHeight, 24), maxH);
-    ta.style.height = targetH + "px";
-  }
-
-  function teardownInlineFastInput() {
-    if (inlineFastTa) {
-      const unsent = inlineFastTa.value || "";
-      if (inlineNativeTa && inlineNativeTa.isConnected && unsent !== inlineNativeTa.value) {
-        setNativeTextareaValue(inlineNativeTa, unsent);
-      }
-      inlineFastTa.remove();
-      inlineFastTa = null;
-    }
-    if (inlineNativeTa) {
-      inlineNativeTa.classList.remove("ais-native-ta-hidden");
-      inlineNativeTa = null;
-    }
-    document.querySelectorAll(".ais-native-ta-hidden").forEach((el) => {
-      el.classList.remove("ais-native-ta-hidden");
-    });
-  }
-
-  const editFastMap = new WeakMap();
-  const activeEditPairs = new Set();
-  let editSyncHookBound = false;
-
-  function ensureEditSyncHooks() {
-    if (editSyncHookBound) return;
-    editSyncHookBound = true;
+    // 2. Capture-phase button sync for Run/Send & Edit-box action buttons
     window.addEventListener(
       "pointerdown",
       (e) => {
-        if (activeEditPairs.size === 0) return;
-        const turn = e.target && e.target.closest ? e.target.closest("ms-chat-turn") : null;
-        const btn = e.target && e.target.closest ? e.target.closest("button") : null;
-        if (!turn || !btn) return;
-        activeEditPairs.forEach((pair) => {
-          if (pair.nativeTa.isConnected && pair.fastTa.isConnected && pair.nativeTa.closest("ms-chat-turn") === turn) {
-            if (pair.nativeTa.value !== pair.fastTa.value) {
-              setNativeTextareaValue(pair.nativeTa, pair.fastTa.value);
-            }
+        const target = e.target;
+        if (!target || !target.closest) return;
+
+        // Flush native debounced composer on button press
+        if ((activeDebounceTa || debounceTimer) && target.closest("button, ms-run-button")) {
+          flushDebouncedComposer(true);
+        }
+
+        // Sync inline main composer before Run/Send click (never match "Rerun" inside ms-chat-turn)
+        if (inlineFastPair && inlineFastPair.fastTa.isConnected && !target.closest("ms-chat-turn")) {
+          const clickedBtn = target.closest("button, ms-run-button");
+          const label = clickedBtn ? (clickedBtn.getAttribute("aria-label") || "").trim() : "";
+          const isSendClick =
+            clickedBtn &&
+            (clickedBtn.matches("ms-run-button, button.run-button") ||
+              Boolean(clickedBtn.closest("ms-run-button")) ||
+              /^(?:run|send)\b/i.test(label));
+          if (isSendClick && inlineFastPair.fastTa.value.trim()) {
+            syncPairToNative(inlineFastPair, true);
+            const pairRef = inlineFastPair;
+            const clearIfSent = () => {
+              if (pairRef.fastTa.isConnected && pairRef.nativeTa.value === "") {
+                pairRef.fastTa.value = "";
+                pairRef.fastTa.dataset.aisHasText = "0";
+                smartResizeTextarea(pairRef.fastTa, 0.42, true);
+              }
+            };
+            setTimeout(clearIfSent, 150);
+            setTimeout(clearIfSent, 450);
           }
-        });
+        }
+
+        // Sync any open inline edit box inside the clicked turn
+        if (activeEditPairs.size > 0) {
+          const turn = target.closest("ms-chat-turn");
+          if (turn && target.closest("button")) {
+            activeEditPairs.forEach((pair) => {
+              if (pair.nativeTa.isConnected && pair.nativeTa.closest("ms-chat-turn") === turn) {
+                syncPairToNative(pair, false);
+              }
+            });
+          }
+        }
       },
       true
     );
@@ -272,16 +397,7 @@
 
   function teardownEditFastInputs() {
     activeEditPairs.forEach((pair) => {
-      if (pair.nativeTa.isConnected && pair.fastTa.isConnected) {
-        if (pair.nativeTa.value !== pair.fastTa.value) {
-          setNativeTextareaValue(pair.nativeTa, pair.fastTa.value);
-        }
-        pair.nativeTa.classList.remove("ais-native-ta-hidden");
-      }
-      if (pair.hiddenMirrors) {
-        pair.hiddenMirrors.forEach((m) => m.classList.remove("ais-native-ta-hidden"));
-      }
-      if (pair.fastTa.isConnected) pair.fastTa.remove();
+      teardownPair(pair);
       editFastMap.delete(pair.nativeTa);
     });
     activeEditPairs.clear();
@@ -306,185 +422,117 @@
       const nativeTa = editTas[i];
       if (!nativeTa.parentElement) continue;
       if (editFastMap.has(nativeTa)) {
-        if (!nativeTa.classList.contains("ais-native-ta-hidden")) {
-          nativeTa.classList.add("ais-native-ta-hidden");
-        }
+        nativeTa.classList.add("ais-native-ta-hidden");
         continue;
       }
 
-      ensureEditSyncHooks();
-      const wasFocused = document.activeElement === nativeTa;
-      const fastTa = document.createElement("textarea");
-      fastTa.className = "ais-inline-fast-ta ais-edit-fast-ta";
-      fastTa.rows = 2;
-      fastTa.setAttribute("dir", "auto");
-      fastTa.placeholder = nativeTa.getAttribute("placeholder") || "";
-      fastTa.setAttribute("aria-label", nativeTa.getAttribute("aria-label") || "Edit message");
-      fastTa.value = nativeTa.value || "";
-
-      const parentCs = getComputedStyle(nativeTa.parentElement);
-      if (parentCs.display.includes("grid")) {
-        const ga = getComputedStyle(nativeTa).gridArea;
-        fastTa.style.gridArea = ga && !ga.startsWith("auto") ? ga : "1 / 1";
-      }
-
-      const hiddenMirrors = [];
-      Array.from(nativeTa.parentElement.children).forEach((ch) => {
-        if (ch !== nativeTa && ch !== fastTa && getComputedStyle(ch).visibility === "hidden") {
-          ch.classList.add("ais-native-ta-hidden");
-          hiddenMirrors.push(ch);
+      ensureGlobalInputHooks();
+      const pair = createIsolatedFastTextarea(nativeTa, {
+        isEdit: true,
+        className: "ais-inline-fast-ta ais-edit-fast-ta",
+        rows: 2,
+        maxRatio: 0.55,
+        fallbackLabel: "Edit message",
+        onSubmitShortcut: (_e, fastTa) => {
+          if (nativeTa.value !== fastTa.value) setNativeTextareaValue(nativeTa, fastTa.value);
+        },
+        onBlur: (fastTa) => {
+          if (nativeTa.isConnected && nativeTa.value !== fastTa.value) {
+            setNativeTextareaValue(nativeTa, fastTa.value);
+          }
         }
       });
-
-      nativeTa.classList.add("ais-native-ta-hidden");
-      nativeTa.parentElement.insertBefore(fastTa, nativeTa);
-
-      const pair = { nativeTa, fastTa, hiddenMirrors };
       editFastMap.set(nativeTa, pair);
       activeEditPairs.add(pair);
-
-      [
-        "beforeinput",
-        "keydown",
-        "keyup",
-        "keypress",
-        "textInput",
-        "compositionstart",
-        "compositionupdate",
-        "compositionend"
-      ].forEach((evtName) => {
-        fastTa.addEventListener(evtName, (e) => {
-          if (evtName === "keydown" && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
-            if (nativeTa.value !== fastTa.value) setNativeTextareaValue(nativeTa, fastTa.value);
-            return;
-          }
-          e.stopPropagation();
-        });
-      });
-
-      fastTa.addEventListener("input", (e) => {
-        e.stopPropagation();
-        if (e.inputType && e.inputType.startsWith("delete")) {
-          clearTimeout(shrinkResizeTimer);
-          shrinkResizeTimer = setTimeout(() => _aisSmartResize(fastTa, true), 180);
-        } else {
-          _aisSmartResize(fastTa, false);
-        }
-      });
-
-      fastTa.addEventListener("blur", () => {
-        if (nativeTa.isConnected && nativeTa.value !== fastTa.value) {
-          setNativeTextareaValue(nativeTa, fastTa.value);
-        }
-      });
-
-      if (AISPro.Bidi) AISPro.Bidi.processRoot(nativeTa.parentElement);
-      _aisSmartResize(fastTa, true);
-      if (wasFocused || document.activeElement === nativeTa) {
-        requestAnimationFrame(() => {
-          if (fastTa.isConnected) fastTa.focus();
-        });
-      }
     }
   }
 
+  function teardownInlineFastInput() {
+    teardownPair(inlineFastPair);
+    inlineFastPair = null;
+    document.querySelectorAll(".ais-native-ta-hidden").forEach((el) => {
+      if (!el.closest("ms-chat-turn")) el.classList.remove("ais-native-ta-hidden");
+    });
+  }
+
   function syncInlineFastInput(enabled) {
-    syncEditFastInputs(Boolean(enabled && isInChatView()));
-    if (!enabled || !isInChatView()) {
+    const activeInChat = Boolean(enabled && isInChatView());
+    syncEditFastInputs(activeInChat);
+
+    if (!activeInChat) {
       teardownInlineFastInput();
       return;
     }
 
-    const nativeTa = findNativePromptTextarea();
-    if (!nativeTa || !nativeTa.parentElement) return;
+    if (inlineFastPair && inlineFastPair.fastTa.isConnected && inlineFastPair.nativeTa.isConnected) {
+      inlineFastPair.nativeTa.classList.add("ais-native-ta-hidden");
+      return;
+    }
 
-    if (inlineFastTa && inlineFastTa.isConnected && inlineNativeTa === nativeTa) {
-      if (!nativeTa.classList.contains("ais-native-ta-hidden")) {
-        nativeTa.classList.add("ais-native-ta-hidden");
-      }
+    const nativeTa = findNativeComposerTextarea();
+    if (!nativeTa || !nativeTa.parentElement) {
+      teardownInlineFastInput();
       return;
     }
 
     teardownInlineFastInput();
+    ensureGlobalInputHooks();
 
-    const wasFocused = document.activeElement === nativeTa;
-    const fastTa = document.createElement("textarea");
-    fastTa.className = "ais-inline-fast-ta";
-    fastTa.rows = 1;
-    fastTa.setAttribute("dir", "auto");
-    fastTa.placeholder = nativeTa.getAttribute("placeholder") || "Type here...";
-    fastTa.setAttribute("aria-label", nativeTa.getAttribute("aria-label") || "Prompt input");
-    fastTa.value = nativeTa.value || "";
-    fastTa.dataset.aisHasText = fastTa.value.trim().length > 0 ? "1" : "0";
-
-    nativeTa.classList.add("ais-native-ta-hidden");
-    nativeTa.parentElement.insertBefore(fastTa, nativeTa);
-    inlineFastTa = fastTa;
-    inlineNativeTa = nativeTa;
-    _aisSmartResize(fastTa, true);
-    if (wasFocused) fastTa.focus();
-
-    ["beforeinput", "keydown", "keyup", "keypress", "compositionstart", "compositionupdate", "compositionend"].forEach((evtName) => {
-      fastTa.addEventListener(evtName, (e) => {
-        if (evtName === "keydown" && (e.ctrlKey || e.metaKey) && e.key === "Enter") return;
-        e.stopPropagation();
-      });
-    });
-
-    fastTa.addEventListener("input", (e) => {
-      e.stopPropagation();
-      if (e.inputType && e.inputType.startsWith("delete")) {
-        clearTimeout(shrinkResizeTimer);
-        shrinkResizeTimer = setTimeout(() => _aisSmartResize(fastTa, true), 180);
-      } else {
-        _aisSmartResize(fastTa, false);
-      }
-      const hasText = Boolean(fastTa.value && fastTa.value.trim().length > 0);
-      const prevHasText = fastTa.dataset.aisHasText === "1";
-      if (hasText !== prevHasText) {
-        fastTa.dataset.aisHasText = hasText ? "1" : "0";
-        setNativeTextareaValue(nativeTa, hasText ? fastTa.value : "");
-      }
-    });
-
-    fastTa.addEventListener("paste", () => {
-      requestAnimationFrame(() => resizeInlineFastTa(fastTa));
-    });
-
-    fastTa.addEventListener("blur", () => {
-      if (nativeTa.isConnected && fastTa.value !== nativeTa.value) {
-        setNativeTextareaValue(nativeTa, fastTa.value);
-      }
-    });
-
-    fastTa.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    inlineFastPair = createIsolatedFastTextarea(nativeTa, {
+      className: "ais-inline-fast-ta",
+      rows: 1,
+      maxRatio: 0.42,
+      fallbackPlaceholder: "Start typing a prompt...",
+      fallbackLabel: "Prompt input",
+      onInput: (fastTa) => {
+        const hasText = Boolean(fastTa.value && fastTa.value.trim().length > 0);
+        const prevHad = fastTa.dataset.aisHasText === "1";
+        if (hasText !== prevHad && nativeTa.isConnected) {
+          fastTa.dataset.aisHasText = hasText ? "1" : "0";
+          setNativeTextareaValue(nativeTa, hasText ? fastTa.value : "");
+        }
+      },
+      onSubmitShortcut: (e, fastTa) => {
         e.preventDefault();
         e.stopPropagation();
         if (!fastTa.value.trim()) return;
-        setNativeTextareaValue(nativeTa, fastTa.value);
-        window.dispatchEvent(new CustomEvent("ais-allow-token-count"));
-        setTimeout(() => {
-          const btn = findNativeSendButton();
-          if (btn && !btn.disabled) {
-            btn.click();
-            fastTa.value = "";
-            fastTa.dataset.aisHasText = "0";
-            resizeInlineFastTa(fastTa);
+        const pairRef = inlineFastPair;
+        syncPairToNative(pairRef, true);
+
+        const verifyCleared = () => {
+          if (!pairRef || !pairRef.fastTa.isConnected) return;
+          if (pairRef.nativeTa.value === "" || isGlobalStreaming()) {
+            pairRef.fastTa.value = "";
+            pairRef.fastTa.dataset.aisHasText = "0";
+            smartResizeTextarea(pairRef.fastTa, 0.42, true);
           }
-        }, 25);
+        };
+
+        let tries = 0;
+        const attemptClick = () => {
+          tries++;
+          const btn = findComposerSendButton();
+          if (btn && !isButtonDisabled(btn)) {
+            btn.click();
+            setTimeout(verifyCleared, 120);
+            setTimeout(verifyCleared, 350);
+            setTimeout(verifyCleared, 700);
+            return;
+          }
+          if (tries < 10) {
+            setTimeout(attemptClick, 35);
+          }
+        };
+        setTimeout(attemptClick, 30);
       }
     });
-
-    if (AISPro.Bidi) AISPro.Bidi.processRoot(fastTa.parentElement);
   }
 
+  // --- Code & Turn Collapse / Truncation Helpers ---
   function findNativeCodeExpandBtn(cb) {
     return (
       cb.querySelector('button[data-test-id="expand-icon-button"]') ||
-      Array.from(cb.querySelectorAll("button")).find((b) =>
-        /expand_less|expand_more/i.test(b.textContent || "")
-      )
+      Array.from(cb.querySelectorAll("button")).find((b) => /expand_less|expand_more/i.test(b.textContent || ""))
     );
   }
 
@@ -496,8 +544,8 @@
       bar.className = "ais-code-showmore-bar";
       bar.addEventListener("click", (e) => {
         e.stopPropagation();
-        const isTruncated = pre.classList.toggle("ais-code-truncated");
-        bar.textContent = isTruncated ? `Show more (${linesCount} lines)` : "Show less";
+        const isTrunc = pre.classList.toggle("ais-code-truncated");
+        bar.textContent = isTrunc ? `Show more (${linesCount} lines)` : "Show less";
       });
       pre.parentElement.appendChild(bar);
     }
@@ -512,36 +560,19 @@
     const btn = findNativeCodeExpandBtn(cb);
     if (btn) {
       const txt = (btn.textContent || "").trim().toLowerCase();
-      if (txt.includes("expand_more")) {
-        return "done";
-      }
+      if (txt.includes("expand_more")) return "done";
       if (txt.includes("expand_less")) {
         btn.click();
         setTimeout(() => {
-          if (cb.isConnected && /expand_less/i.test(btn.textContent || "")) {
-            btn.click();
-          }
+          if (cb.isConnected && /expand_less/i.test(btn.textContent || "")) btn.click();
         }, 180);
         return "done";
       }
     }
-
     const tries = (codeAttempts.get(cb) || 0) + 1;
     codeAttempts.set(cb, tries);
     if (tries < 4) return "retry";
-
-    pre.classList.add("ais-code-truncated");
-    if (!cb.querySelector(".ais-code-showmore-bar") && pre.parentElement) {
-      const bar = document.createElement("div");
-      bar.className = "ais-code-showmore-bar";
-      bar.textContent = `Show full code (${linesCount} lines)`;
-      bar.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const isTrunc = pre.classList.toggle("ais-code-truncated");
-        bar.textContent = isTrunc ? `Show full code (${linesCount} lines)` : "Collapse code";
-      });
-      pre.parentElement.appendChild(bar);
-    }
+    applyCodeTruncate(cb, pre, linesCount);
     return "done";
   }
 
@@ -560,8 +591,7 @@
       bar.innerHTML = `<span>${AISPro.escapeHtml(getTurnPreviewSnippet(turn, idx))}</span><strong>Expand</strong>`;
       bar.addEventListener("click", (e) => {
         e.stopPropagation();
-        const isCollapsed = turn.classList.contains("ais-turn-is-collapsed");
-        if (isCollapsed) {
+        if (turn.classList.contains("ais-turn-is-collapsed")) {
           expandSingleTurn(turn);
         } else {
           collapseSingleTurn(turn, idx);
@@ -571,9 +601,7 @@
     }
     turn.classList.add("ais-turn-is-collapsed");
     Array.from(turn.children).forEach((ch) => {
-      if (!ch.classList.contains("ais-turn-collapse-bar")) {
-        ch.classList.add("ais-turn-body-hidden");
-      }
+      if (!ch.classList.contains("ais-turn-collapse-bar")) ch.classList.add("ais-turn-body-hidden");
     });
     const strong = bar.querySelector("strong");
     if (strong) strong.textContent = "Expand";
@@ -581,11 +609,8 @@
 
   function expandSingleTurn(turn) {
     turn.classList.remove("ais-turn-is-collapsed");
-    Array.from(turn.children).forEach((ch) => {
-      ch.classList.remove("ais-turn-body-hidden");
-    });
-    const bar = turn.querySelector(":scope > .ais-turn-collapse-bar");
-    if (bar) bar.remove();
+    Array.from(turn.children).forEach((ch) => ch.classList.remove("ais-turn-body-hidden"));
+    turn.querySelector(":scope > .ais-turn-collapse-bar")?.remove();
   }
 
   function truncateSingleTurn(turn) {
@@ -608,8 +633,7 @@
 
   function untruncateSingleTurn(turn) {
     turn.classList.remove("ais-turn-truncated");
-    const bar = turn.querySelector(":scope > .ais-turn-showmore-bar");
-    if (bar) bar.remove();
+    turn.querySelector(":scope > .ais-turn-showmore-bar")?.remove();
   }
 
   function getNonCodeTurnMetrics(turn) {
@@ -635,22 +659,20 @@
       }
     });
     let n;
-    while ((n = walker.nextNode())) {
-      text += n.nodeValue;
-    }
+    while ((n = walker.nextNode())) text += n.nodeValue;
 
-    const blocks = turn.querySelectorAll("ms-cmark-node p, ms-cmark-node li, ms-cmark-node h1, ms-cmark-node h2, ms-cmark-node h3, ms-cmark-node blockquote, .ais-repaired-md p, .ais-repaired-md li");
+    const blocks = turn.querySelectorAll(
+      "ms-cmark-node :is(p, li, h1, h2, h3, blockquote), .ais-repaired-md :is(p, li)"
+    );
     const rawLineCount = text.trim() ? (text.match(/\n/g) || []).length + 1 : 0;
-    const nonCodeLines = Math.max(rawLineCount, blocks.length);
-
     let codeHeight = 0;
-    const codeBoxes = turn.querySelectorAll("ms-code-block, .ais-code-wrapper");
-    for (let i = 0; i < codeBoxes.length; i++) {
-      codeHeight += codeBoxes[i].offsetHeight || 0;
-    }
-    const nonCodeHeight = Math.max(0, (turn.offsetHeight || 0) - codeHeight);
-
-    return { nonCodeLines, nonCodeHeight };
+    turn.querySelectorAll("ms-code-block, .ais-code-wrapper").forEach((el) => {
+      codeHeight += el.offsetHeight || 0;
+    });
+    return {
+      nonCodeLines: Math.max(rawLineCount, blocks.length),
+      nonCodeHeight: Math.max(0, (turn.offsetHeight || 0) - codeHeight)
+    };
   }
 
   function findLastModelTurnIndex(turns) {
@@ -666,6 +688,7 @@
     return turns.length - 1;
   }
 
+  // --- Offscreen Turn Hibernation ---
   function wakeHibernatedTurn(turn) {
     if (!turn) return;
     turn.classList.remove("ais-turn-hibernated");
@@ -685,38 +708,87 @@
     }
     if (hibernateObserver) return;
 
+    let pendingHibernateQueue = [];
+    let hibernateChunkScheduled = false;
+
+    const processHibernateChunk = () => {
+      hibernateChunkScheduled = false;
+      if (!AISPro.settings.enabled || !AISPro.settings.perfHibernateOffscreen) {
+        pendingHibernateQueue = [];
+        return;
+      }
+      if (isUserScrolling) {
+        hibernateChunkScheduled = true;
+        setTimeout(() => requestAnimationFrame(processHibernateChunk), 300);
+        return;
+      }
+      const batch = pendingHibernateQueue.splice(0, 12);
+      for (let i = 0; i < batch.length; i++) {
+        const { turn, height } = batch[i];
+        if (
+          !turn.isConnected ||
+          turn.classList.contains("ais-turn-recent") ||
+          turn.classList.contains("ais-turn-is-collapsed") ||
+          turn.classList.contains("ais-turn-hibernated") ||
+          turn.classList.contains("ais-turn-editing") ||
+          turn.querySelector("textarea")
+        ) {
+          continue;
+        }
+        turn.style.height = height + "px";
+        turn.style.minHeight = height + "px";
+        turn.classList.add("ais-turn-hibernated");
+      }
+      if (pendingHibernateQueue.length > 0) {
+        hibernateChunkScheduled = true;
+        requestAnimationFrame(processHibernateChunk);
+      }
+    };
+
     hibernateObserver = new IntersectionObserver(
       (entries) => {
         if (!AISPro.settings.enabled || !AISPro.settings.perfHibernateOffscreen) return;
+        const toWake = [];
         for (let i = 0; i < entries.length; i++) {
           const entry = entries[i];
           const turn = entry.target;
           if (entry.isIntersecting) {
-            wakeHibernatedTurn(turn);
+            toWake.push(turn);
           } else {
-            if (
-              turn.classList.contains("ais-turn-recent") ||
-              turn.querySelector("textarea") ||
-              turn.classList.contains("ais-turn-is-collapsed")
-            ) {
-              continue;
-            }
-            if (!turn.classList.contains("ais-turn-hibernated")) {
-              const h = turn.offsetHeight;
-              if (h > 90) {
-                turn.style.height = h + "px";
-                turn.style.minHeight = h + "px";
-                turn.classList.add("ais-turn-hibernated");
-              }
+            // Use IntersectionObserver's precomputed rect height (zero forced layout reflow!)
+            const h = Math.round(entry.boundingClientRect.height || 0);
+            if (h > 90 && !turn.classList.contains("ais-turn-hibernated")) {
+              pendingHibernateQueue.push({ turn, height: h });
             }
           }
         }
+
+        if (toWake.length > 0) {
+          const wakeSet = new Set(toWake);
+          if (pendingHibernateQueue.length > 0) {
+            pendingHibernateQueue = pendingHibernateQueue.filter((item) => !wakeSet.has(item.turn));
+          }
+          const wakeChunk = () => {
+            const slice = toWake.splice(0, 4);
+            for (let i = 0; i < slice.length; i++) wakeHibernatedTurn(slice[i]);
+            if (toWake.length > 0) requestAnimationFrame(wakeChunk);
+          };
+          requestAnimationFrame(wakeChunk);
+        }
+
+        if (pendingHibernateQueue.length > 0 && !hibernateChunkScheduled) {
+          hibernateChunkScheduled = true;
+          requestAnimationFrame(processHibernateChunk);
+        }
       },
-      { rootMargin: "1200px 0px" }
+      { rootMargin: "700px 0px" }
     );
   }
 
   AISPro.Performance = {
+    isGlobalStreaming,
+    isScrolling: () => isUserScrolling,
+
     applyBodyClasses() {
       const s = AISPro.settings;
       document.body.classList.toggle("ais-perf-scroll", Boolean(s.enabled && s.perfScrollIsolation !== false));
@@ -726,8 +798,6 @@
       syncHibernateObserver(Boolean(s.enabled && s.perfHibernateOffscreen));
       syncInlineFastInput(Boolean(s.enabled && s.perfFastInputBox));
     },
-
-    isGlobalStreaming,
 
     syncEditFastInputsNow() {
       const s = AISPro.settings;
@@ -740,7 +810,7 @@
         teardownInlineFastInput();
         return;
       }
-      ensureGlobalDebounceShield();
+      ensureGlobalInputHooks();
       syncInlineFastInput(Boolean(AISPro.settings.perfFastInputBox));
     },
 
@@ -795,7 +865,6 @@
         if (turn.classList.contains("ais-turn-recent") !== isRecent) {
           turn.classList.toggle("ais-turn-recent", isRecent);
         }
-
         if (isTurnStreaming(turn, isLastTurn)) continue;
 
         if (s.perfHibernateOffscreen && hibernateObserver && !isRecent && !observedHibernateTurns.has(turn)) {
@@ -803,66 +872,52 @@
           hibernateObserver.observe(turn);
         }
 
-        // 1. Code block auto-collapse or auto-truncate ("Show more")
         if (codeMode !== "off") {
-          const nativeBlocks = turn.querySelectorAll("ms-code-block");
-          for (let j = 0; j < nativeBlocks.length; j++) {
-            const cb = nativeBlocks[j];
-            if (handledCodes.has(cb)) continue;
+          turn.querySelectorAll("ms-code-block").forEach((cb) => {
+            if (handledCodes.has(cb)) return;
             const pre = cb.querySelector("pre");
-            if (!pre) continue;
+            if (!pre) return;
             const linesCount = (pre.textContent || "").split(/\r?\n/).length;
-            if (linesCount < codeMaxLines) continue;
-
+            if (linesCount < codeMaxLines) return;
             if (codeMode === "collapse") {
-              const res = applyNativeCodeCollapse(cb, pre, linesCount);
-              if (res === "retry") {
+              if (applyNativeCodeCollapse(cb, pre, linesCount) === "retry") {
                 needsCodeRetry = true;
               } else {
                 handledCodes.add(cb);
               }
-            } else if (codeMode === "truncate") {
+            } else {
               handledCodes.add(cb);
               applyCodeTruncate(cb, pre, linesCount);
             }
-          }
+          });
 
-          const customPres = turn.querySelectorAll(".ais-code-wrapper pre");
-          for (let j = 0; j < customPres.length; j++) {
-            const pre = customPres[j];
-            if (handledCodes.has(pre)) continue;
+          turn.querySelectorAll(".ais-code-wrapper pre").forEach((pre) => {
+            if (handledCodes.has(pre)) return;
             const linesCount = (pre.textContent || "").split(/\r?\n/).length;
             if (linesCount >= codeMaxLines) {
               handledCodes.add(pre);
               applyCodeTruncate(pre.parentElement, pre, linesCount);
             }
-          }
+          });
         }
 
-        // 2. Message auto-collapse or auto-truncate (non-code text only, never on last AI turn)
         const isProtectedTurn = isRecent || isLastTurn || i >= lastModelIdx;
         if (turnMode !== "off" && !isProtectedTurn && !handledTurns.has(turn)) {
           const { nonCodeLines, nonCodeHeight } = getNonCodeTurnMetrics(turn);
-          const estNonCodeLines = Math.max(nonCodeLines, Math.round(nonCodeHeight / 24));
-          if (turnMode === "collapse" && turnsChanged) {
-            if (estNonCodeLines >= turnMaxLines && nonCodeHeight > 130) {
-              handledTurns.add(turn);
-              collapseSingleTurn(turn, i);
-            }
-          } else if (turnMode === "truncate") {
-            if (estNonCodeLines >= turnMaxLines && nonCodeHeight > 260) {
-              handledTurns.add(turn);
-              truncateSingleTurn(turn);
-            }
+          const estLines = Math.max(nonCodeLines, Math.round(nonCodeHeight / 24));
+          if (turnMode === "collapse" && turnsChanged && estLines >= turnMaxLines && nonCodeHeight > 130) {
+            handledTurns.add(turn);
+            collapseSingleTurn(turn, i);
+          } else if (turnMode === "truncate" && estLines >= turnMaxLines && nonCodeHeight > 260) {
+            handledTurns.add(turn);
+            truncateSingleTurn(turn);
           }
         }
       }
 
       if (needsCodeRetry) {
         clearTimeout(codeRetryTimer);
-        codeRetryTimer = setTimeout(() => {
-          if (AISPro.Performance) AISPro.Performance.processAll();
-        }, 450);
+        codeRetryTimer = setTimeout(() => AISPro.Performance?.processAll(), 450);
       }
     },
 
@@ -894,20 +949,17 @@
           return;
         }
         const pre = cb.querySelector("pre");
-        if (pre) {
-          const linesCount = (pre.textContent || "").split(/\r?\n/).length;
-          applyCodeTruncate(cb, pre, linesCount);
-        }
+        if (pre) applyCodeTruncate(cb, pre, (pre.textContent || "").split(/\r?\n/).length);
       });
       document.querySelectorAll(".ais-code-wrapper pre").forEach((pre) => {
         handledCodes.add(pre);
-        const linesCount = (pre.textContent || "").split(/\r?\n/).length;
-        applyCodeTruncate(pre.parentElement, pre, linesCount);
+        applyCodeTruncate(pre.parentElement, pre, (pre.textContent || "").split(/\r?\n/).length);
       });
     },
 
     expandAllTurns() {
       document.querySelectorAll("ms-chat-turn").forEach((turn) => {
+        wakeHibernatedTurn(turn);
         expandSingleTurn(turn);
         untruncateSingleTurn(turn);
       });

@@ -47,17 +47,25 @@
       pendingRoots.clear();
       return;
     }
+    if (AISPro.Performance && AISPro.Performance.isScrolling && AISPro.Performance.isScrolling()) {
+      flushBidi();
+      return;
+    }
     const roots = Array.from(pendingRoots);
     pendingRoots.clear();
     for (const r of roots) {
       if (!r || !r.isConnected) continue;
       if (AISPro.Bidi) AISPro.Bidi.processRoot(r);
     }
-  }, 70);
+  }, 90);
 
   const flushHeavyTasks = AISPro.debounce(() => {
     if (!AISPro.settings.enabled) return;
-    if (AISPro.Performance && AISPro.Performance.isGlobalStreaming && AISPro.Performance.isGlobalStreaming()) {
+    if (
+      AISPro.Performance &&
+      ((AISPro.Performance.isGlobalStreaming && AISPro.Performance.isGlobalStreaming()) ||
+        (AISPro.Performance.isScrolling && AISPro.Performance.isScrolling()))
+    ) {
       flushHeavyTasks();
       return;
     }
@@ -93,6 +101,11 @@
       let relevant = false;
 
       let needsBidi = false;
+      if (AISPro.Performance && AISPro.Performance.isScrolling && AISPro.Performance.isScrolling()) {
+        flushHeavyTasks();
+        return;
+      }
+
       const streaming = Boolean(AISPro.Performance && AISPro.Performance.isGlobalStreaming && AISPro.Performance.isGlobalStreaming());
       document.body.classList.toggle("ais-is-streaming", streaming);
 
@@ -104,14 +117,15 @@
         if (streaming && inCode) continue;
         relevant = true;
 
-        if (m.addedNodes && m.addedNodes.length > 0) {
+        if (m.type === "childList" && m.addedNodes && m.addedNodes.length > 0) {
           for (let j = 0; j < m.addedNodes.length; j++) {
             const added = m.addedNodes[j];
             if (added.nodeType !== 1 || added.closest(OWN_UI_SELECTOR)) continue;
-            if (added.matches && added.matches("textarea:not(.ais-inline-fast-ta)")) {
-              requestAnimationFrame(() => AISPro.Performance?.syncEditFastInputsNow?.());
-            } else if (added.querySelector && added.querySelector("textarea:not(.ais-inline-fast-ta)")) {
-              requestAnimationFrame(() => AISPro.Performance?.syncEditFastInputsNow?.());
+            if (
+              (added.matches && added.matches("textarea:not(.ais-inline-fast-ta)")) ||
+              (added.querySelector && added.querySelector("textarea:not(.ais-inline-fast-ta)"))
+            ) {
+              requestAnimationFrame(() => AISPro.Performance?.syncInputOptimization?.());
             }
             if (
               added.matches &&

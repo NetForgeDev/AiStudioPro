@@ -27,14 +27,27 @@
     }
   }
 
+  const normalizeFont = (name) => String(name || "").trim().toLowerCase();
+
   function renderFontSelect(filter = "") {
-    const q = filter.trim().toLowerCase();
+    const q = normalizeFont(filter);
     const list = q
-      ? allFonts.filter((f) => f.displayName.toLowerCase().includes(q) || f.fontId.toLowerCase().includes(q))
+      ? allFonts.filter((f) => normalizeFont(f.displayName).includes(q) || normalizeFont(f.fontId).includes(q))
       : allFonts;
 
     elFontSelect.innerHTML = "";
+
+    const customName = currentSettings.customFontName || "";
     const currentFont = currentSettings.fontFamily || "Vazirmatn";
+    const currentNorm = normalizeFont(currentFont);
+
+    if (customName && !q) {
+      const customOpt = document.createElement("option");
+      customOpt.value = "__custom__";
+      customOpt.textContent = `★ Custom: ${customName}`;
+      customOpt.selected = true;
+      elFontSelect.appendChild(customOpt);
+    }
 
     if (list.length === 0) {
       const opt = document.createElement("option");
@@ -44,12 +57,38 @@
       return;
     }
 
-    for (const f of list.slice(0, 150)) {
+    const isSelectedFont = (f) =>
+      !customName && (normalizeFont(f.fontId) === currentNorm || normalizeFont(f.displayName) === currentNorm);
+
+    // Pin active font at top so it is never truncated out when OS has >150 fonts
+    let ordered = list;
+    let foundSelected = false;
+    if (!q && !customName) {
+      const match = allFonts.find(isSelectedFont);
+      if (match) {
+        ordered = [match, ...list.filter((f) => f !== match)];
+      } else if (currentFont) {
+        const fallbackOpt = document.createElement("option");
+        fallbackOpt.value = currentFont;
+        fallbackOpt.textContent = `✓ ${currentFont}`;
+        fallbackOpt.selected = true;
+        elFontSelect.appendChild(fallbackOpt);
+        foundSelected = true;
+      }
+    }
+
+    for (const f of ordered.slice(0, 150)) {
       const opt = document.createElement("option");
       opt.value = f.fontId;
-      opt.textContent = f.isPersianLikely ? `★ ${f.displayName}` : f.displayName;
-      if (f.fontId === currentFont || f.displayName === currentFont) {
+      const selected = !foundSelected && isSelectedFont(f);
+      opt.textContent = selected
+        ? `✓ ${f.displayName}`
+        : f.isPersianLikely
+          ? `★ ${f.displayName}`
+          : f.displayName;
+      if (selected) {
         opt.selected = true;
+        foundSelected = true;
       }
       elFontSelect.appendChild(opt);
     }
@@ -138,8 +177,10 @@
 
     elFontSearch.addEventListener("input", () => renderFontSelect(elFontSearch.value));
     elFontSelect.addEventListener("change", () => {
+      if (elFontSelect.value === "__custom__") return;
       save({ fontFamily: elFontSelect.value, customFontName: "", customFontDataUrl: "" });
-      setStatus("Font saved.");
+      renderFontSelect(elFontSearch.value);
+      setStatus(`Font set to ${elFontSelect.value}.`);
     });
 
     elFontSize.addEventListener("input", () => {
