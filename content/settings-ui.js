@@ -8,7 +8,7 @@
   const CURRENT_VERSION =
     (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest
       ? chrome.runtime.getManifest().version
-      : "") || "1.2.1";
+      : "") || "1.3.1";
 
   let headerDockEl = null;
   let modalBackdrop = null;
@@ -284,7 +284,7 @@
         <div class="ais-row">
           <div class="ais-row-label">
             <strong>Author &amp; License</strong>
-            <small>Developed by NetForgeDev • Released under the MIT License</small>
+            <small>Developed by NetForgeDev • All Rights Reserved</small>
           </div>
           <a href="https://github.com/NetForgeDev" target="_blank" rel="noopener noreferrer" class="ais-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
             ${GITHUB_SVG}

@@ -60,15 +60,20 @@ body.ais-pro-enabled ms-chat-turn .ais-edit-wrapper {
   max-height: none !important;
 }
 
-/* Top Chat Title, History Page & Floating RECENT Popover (zero wildcards, zero icon hits) */
+/* Top Chat Title, History Page & Floating RECENT Popover (zero scroll impact, icons excluded) */
 body.ais-pro-enabled.ais-pro-font-ui-text :is(
-  ms-header-root h1,
-  ms-header-root input,
-  ms-page-header h1,
-  ms-page-header input,
-  ms-toolbar h1,
-  ms-toolbar input,
-  .prompt-title,
+  ms-header-root :is(h1, h2, span, input, button, a),
+  ms-page-header :is(h1, h2, span, input, button, a),
+  ms-toolbar :is(h1, h2, span, input, button, a),
+  header :is(h1, h2, span, input, button, a),
+  h1.mode-title,
+  .mode-title,
+  [class*="header"] h1,
+  [class*="toolbar"] h1,
+  [class*="prompt-title"],
+  [class*="prompt-title"] :is(span, input, div, h1, h2),
+  [data-test-id*="title"],
+  [data-test-id*="title"] :is(span, input, div, h1, h2),
   .title-input,
   .cdk-overlay-pane a[href*="/prompts/"],
   .cdk-overlay-pane .mat-mdc-menu-item-text,
@@ -77,7 +82,7 @@ body.ais-pro-enabled.ais-pro-font-ui-text :is(
   ms-prompt-list td,
   ms-library td,
   table.mat-mdc-table td
-) {
+):not([aria-hidden="true"]):not(.notranslate):not(mat-icon):not(mat-icon *):not(.material-icons):not(.material-symbols-outlined):not(.material-symbols-rounded):not(.material-symbols-sharp):not([class*="material-symbols"]):not([class*="google-symbols"]):not([class*="icon"]):not([class*="symbol"]):not(.ais-header-dock):not(.ais-header-dock *) {
   font-family: var(--ais-font-stack) !important;
 }
 

@@ -2,6 +2,16 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.3.1] - 2026-12-01
+
+### Changed
+- Updated project license to **All Rights Reserved** (personal use only; prohibits unauthorized redistribution or Chrome Web Store re-uploads).
+- Updated `About` tab license attribution and fallback version string to `1.3.1`.
+- Added `AI_CONTEXT.md` developer architecture and red-line guide to the repository.
+
+### Fixed
+- Restored custom font and smart Persian RTL support for the top-left chat title (`h1.mode-title`).
+
 ## [1.3.0] - 2026-12-01
 
 ### Changed

@@ -1,21 +1,22 @@
-MIT License
+All Rights Reserved
 
-Copyright (c) 2026 NetForgeDev
+Copyright (c) 2026 NetForgeDev (https://github.com/NetForgeDev)
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This software and its associated source code, design, styles, and icon assets
+("AiStudioPro") are the exclusive intellectual property of NetForgeDev.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Permission is hereby granted strictly to download, inspect, and install this
+extension for PERSONAL, NON-COMMERCIAL USE ONLY.
+
+Without prior written permission from the copyright holder (NetForgeDev), you
+may NOT:
+  1. Copy, redistribute, sublicense, sell, or commercially exploit this
+     software or any substantial portion of it.
+  2. Rebrand, fork for redistribution, or publish modified or unmodified
+     versions to the Chrome Web Store, Microsoft Edge Add-ons, GitHub Releases,
+     or any other public/private extension marketplace or distribution channel.
+  3. Remove or alter this copyright notice or author attribution.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.

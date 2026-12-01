@@ -5,7 +5,7 @@
 
   <p>
     <img src="https://img.shields.io/badge/Manifest-V3-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Manifest V3" />
-    <img src="https://img.shields.io/badge/License-MIT-34A853?style=flat-square" alt="MIT License" />
+    <img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-E53935?style=flat-square" alt="All Rights Reserved" />
     <a href="https://github.com/NetForgeDev/AiStudioPro/releases/latest">
       <img src="https://img.shields.io/badge/Download-Latest%20Release-8AB4F8?style=flat-square" alt="Latest Release" />
     </a>
@@ -80,4 +80,6 @@ AiStudioPro/
 
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE). All icons and assets in `icons/` are original works created for this project and require no external attribution.
+**All Rights Reserved** — Copyright © 2026 [NetForgeDev](https://github.com/NetForgeDev). See the [LICENSE](LICENSE) file for full terms.
+
+This extension is provided for **personal, non-commercial use only**. Redistribution, rebranding, or uploading modified or unmodified copies to the Chrome Web Store, Edge Add-ons, or any third-party marketplace without prior written permission from NetForgeDev is strictly prohibited. All icons and assets in `icons/` are original works created for this project.
