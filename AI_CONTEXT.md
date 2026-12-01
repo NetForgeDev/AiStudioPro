@@ -7,7 +7,7 @@
 ## 1. Project Overview
 - **Name:** `AiStudioPro` (`NetForgeDev/AiStudioPro`)
 - **Type:** Chrome Extension (**Manifest V3**) targeting `https://aistudio.google.com/*`
-- **Current Version:** `1.3.1`
+- **Current Version:** `1.3.2`
 - **License:** All Rights Reserved — Copyright © 2026 NetForgeDev (no redistribution or store re-uploads without written permission)
 - **UI Language:** All extension UI (popup, in-page modal, buttons, badges, toasts) MUST be in **English** (`dir="ltr"`), matching Google AI Studio's native Material Design (`--mat-sys-*` dark/light variables).
 - **Goal:** Upgrade Google AI Studio with targeted Persian typography, smart Persian-only RTL, long/nested Markdown repair, and aggressive zero-lag performance optimizations without breaking any native AI Studio functionality.

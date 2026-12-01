@@ -2,6 +2,11 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.3.2] - 2026-12-01
+
+### Improved
+- Redesigned `icons/logo.svg` with bolder high-contrast geometry and added a dedicated pixel-sharp `16x16` toolbar icon in `scripts/make-icons.html` (`icon16.png`, `icon48.png`, `icon128.png`).
+
 ## [1.3.1] - 2026-12-01
 
 ### Changed
