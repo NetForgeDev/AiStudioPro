@@ -251,6 +251,8 @@
           (cd.items && Array.from(cd.items).some((it) => it.kind === "file")));
       if (hasFiles && nativeTa.isConnected) {
         e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         try {
           const dt = new DataTransfer();
           if (cd.files && cd.files.length > 0) {
@@ -793,7 +795,7 @@
     applyBodyClasses() {
       const s = AISPro.settings;
       document.body.classList.toggle("ais-perf-scroll", Boolean(s.enabled && s.perfScrollIsolation !== false));
-      document.body.classList.toggle("ais-perf-input-iso", Boolean(s.enabled && s.perfDebounceInput !== false));
+      document.body.classList.toggle("ais-perf-input-iso", Boolean(s.enabled && (s.perfFastInputBox || s.perfDebounceInput !== false)));
       document.documentElement.dataset.aisBlockLiveTokens =
         s.enabled && s.perfBlockLiveTokenCount !== false ? "1" : "0";
       syncHibernateObserver(Boolean(s.enabled && s.perfHibernateOffscreen));
@@ -929,6 +931,23 @@
 
     resetTurnState() {
       handledTurns = new WeakSet();
+    },
+
+    refreshUiLabels() {
+      document.querySelectorAll(".ais-turn-showmore-btn").forEach((btn) => {
+        const turn = btn.closest("ms-chat-turn");
+        btn.textContent = t(turn && turn.classList.contains("ais-turn-truncated") ? "show_more" : "show_less");
+      });
+      document.querySelectorAll(".ais-code-showmore-bar").forEach((bar) => {
+        const pre = bar.parentElement ? bar.parentElement.querySelector("pre") : null;
+        const linesCount = pre ? (pre.textContent || "").split(/\r?\n/).length : 0;
+        const isTrunc = Boolean(pre && pre.classList.contains("ais-code-truncated"));
+        bar.textContent = isTrunc ? t("show_more_lines", { lines: linesCount }) : t("show_less");
+      });
+      document.querySelectorAll(".ais-turn-collapse-bar strong").forEach((el) => {
+        const turn = el.closest("ms-chat-turn");
+        el.textContent = t(turn && turn.classList.contains("ais-turn-is-collapsed") ? "expand" : "collapse");
+      });
     },
 
     expandAllCode() {

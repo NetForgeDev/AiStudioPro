@@ -21,6 +21,7 @@
     document.body.classList.toggle("ais-hide-turn-controls", Boolean(!s.enabled || s.showTurnControls === false));
     document.body.classList.toggle("ais-hide-code-jumps", Boolean(!s.enabled || s.showCodeJumpButtons === false));
     document.body.classList.toggle("ais-lite-stream", Boolean(s.enabled && s.perfLiteStream !== false));
+    document.body.classList.toggle("ais-ui-rtl", Boolean(s.enabled && s.uiLanguage === "fa"));
 
     const chosenPersian = quoteFont(s.customFontName || s.fontFamily || "Vazirmatn");
     const fontStack = s.keepLatinDefault
@@ -90,6 +91,7 @@
     ".ais-code-bottom-nav",
     ".ais-code-jump-group",
     ".ais-merge-btn",
+    ".ais-native-copy-btn",
     ".ais-repaired-md",
     ".ais-fast-input-wrap",
     ".ais-inline-fast-ta",
@@ -241,8 +243,10 @@
           AISPro.Performance.expandAllTurns();
         }
       }
-      if (changes.uiLanguage && AISPro.SettingsUI && AISPro.SettingsUI.refreshIfOpen) {
-        AISPro.SettingsUI.refreshIfOpen();
+      if (changes.uiLanguage) {
+        AISPro.SettingsUI?.refreshIfOpen?.();
+        AISPro.Markdown?.refreshUiLabels?.();
+        AISPro.Performance?.refreshUiLabels?.();
       }
       fullRefresh();
     });

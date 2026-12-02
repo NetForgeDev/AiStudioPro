@@ -203,7 +203,6 @@ html[dir="rtl"] body {
   position: relative;
   width: 40px;
   height: 22px;
-  direction: ltr;
 }
 
 .switch input {
@@ -239,6 +238,15 @@ html[dir="rtl"] body {
 
 .switch input:checked + .slider::before {
   transform: translateX(18px);
+}
+
+html[dir="rtl"] .slider::before {
+  left: auto;
+  right: 3px;
+}
+
+html[dir="rtl"] .switch input:checked + .slider::before {
+  transform: translateX(-18px);
 }
 
 .actions {

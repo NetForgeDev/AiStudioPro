@@ -88,16 +88,10 @@ body.ais-pro-enabled.ais-pro-font-ui-text :is(
   font-family: var(--ais-font-stack) !important;
 }
 
-/* Preserve monospace & LTR ONLY on <pre> and <code> (children inherit with zero selector overhead) */
+/* Preserve monospace & LTR on code blocks (children inherit with zero selector overhead) */
 body.ais-pro-enabled ms-code-block pre,
 body.ais-pro-enabled ms-code-block pre > code,
-body.ais-pro-enabled ms-cmark-node p > code,
-body.ais-pro-enabled ms-cmark-node li > code,
-body.ais-pro-enabled ms-cmark-node blockquote > code,
-body.ais-pro-enabled ms-cmark-node td > code,
-body.ais-pro-enabled ms-cmark-node th > code,
-body.ais-pro-enabled ms-cmark-node :is(h1, h2, h3, h4, h5, h6) > code,
-body.ais-pro-enabled .ais-repaired-md :is(pre, code) {
+body.ais-pro-enabled .ais-repaired-md pre {
   font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace !important;
   direction: ltr !important;
   text-align: left !important;
@@ -125,10 +119,14 @@ body.ais-pro-enabled .ais-repaired-md blockquote[data-ais-dir="rtl"] {
   padding-right: 14px !important;
 }
 
+body.ais-pro-enabled ms-chat-turn code:not(ms-code-block code):not(pre code),
+body.ais-pro-enabled ms-chat-turn [class*="inline-code"]:not(ms-code-block *),
 body.ais-pro-enabled ms-cmark-node :not(pre) > code,
 body.ais-pro-enabled .ais-repaired-md :not(pre) > code {
+  font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace !important;
   unicode-bidi: isolate !important;
   direction: ltr !important;
+  text-align: left !important;
   padding: 1px 6px;
   border-radius: 5px;
   font-size: 0.88em !important;
@@ -436,6 +434,10 @@ ms-chat-turn:hover .ais-turn-controls,
 
 body.ais-hide-turn-controls .ais-turn-controls {
   display: none !important;
+}
+
+.ais-native-copy-btn.is-copied {
+  color: #34a853 !important;
 }
 
 /* =========================================================
@@ -1036,7 +1038,6 @@ body.ais-perf-input-iso ms-chat-turn.ais-turn-editing {
   width: 42px;
   height: 22px;
   flex-shrink: 0;
-  direction: ltr;
 }
 
 .ais-switch input {
@@ -1072,6 +1073,15 @@ body.ais-perf-input-iso ms-chat-turn.ais-turn-editing {
 
 .ais-switch input:checked + .ais-slider::before {
   transform: translateX(20px);
+}
+
+.ais-modal-backdrop[dir="rtl"] .ais-slider::before {
+  left: auto;
+  right: 3px;
+}
+
+.ais-modal-backdrop[dir="rtl"] .ais-switch input:checked + .ais-slider::before {
+  transform: translateX(-20px);
 }
 
 .ais-btn {
@@ -1116,4 +1126,17 @@ body.ais-perf-input-iso ms-chat-turn.ais-turn-editing {
 .ais-pro-toast--visible {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+body.ais-ui-rtl :is(
+  .ais-turn-showmore-btn,
+  .ais-code-showmore-bar,
+  .ais-code-bottom-btn,
+  .ais-repaired-md-badge,
+  .ais-turn-collapse-bar,
+  .ais-merge-btn,
+  .ais-pro-toast
+) {
+  font-family: var(--ais-ui-persian-stack) !important;
+  letter-spacing: 0 !important;
 }

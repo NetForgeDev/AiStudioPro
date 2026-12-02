@@ -2,6 +2,20 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.5.0] - 2026-12-02
+
+### Added
+- Native-styled one-click Copy button (`content_copy`) placed horizontally in every turn's outer hover toolbar (lazily mounted on hover with zero load-time reflow).
+- Clean recursive message copy serializer (`extractCleanTurnText`) that preserves intentional line breaks and unwraps Google redirect links (`google.com/url?q=...`) for both the outer Copy button and `Copy as text` / `Copy as markdown`.
+- Unicode BiDi token isolation (`\u2066...\u2069`) for filenames and technical tokens (e.g. `_worker.zip`, `.github/...`) across all Persian messages (User & AI), with automatic stripping of invisible isolate characters on manual `Ctrl+C`.
+- Live translation of already-mounted in-page buttons & toasts when switching `EN ↔ FA`, right-to-left toggle switch direction in Persian UI, and `README.fa.md` bundled in GitHub Release ZIPs.
+
+### Fixed
+- Fixed duplicate image pasting in the inline fast composer by stopping event bubbling before forwarding file pastes to the native textarea.
+- Fixed page-load freeze on long chats caused by synchronous `getComputedStyle` layout thrashing during turn button injection.
+- Synced popup `Performance Shield` toggle across all 4 speed shields (`perfScrollIsolation`, `perfDebounceInput`, `perfBlockLiveTokenCount`, `perfFastInputBox`) and tied `ais-perf-input-iso` cleanly to Fast Input.
+- Tightened `more_vert` detection, deduplicated inline code CSS rules, and removed unused i18n keys.
+
 ## [1.4.0] - 2026-12-02
 
 ### Added

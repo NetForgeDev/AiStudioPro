@@ -8,14 +8,287 @@
   const injectedMergeBtn = new WeakSet();
   const injectedJumpBtns = new WeakSet();
   const injectedTurnNav = new WeakSet();
+  let lastMoreMenuTurn = null;
   let jumpListenerBound = false;
+
+  function unwrapGoogleRedirectUrl(rawUrl) {
+    const str = String(rawUrl || "").trim();
+    if (!str) return "";
+    try {
+      const u = new URL(str);
+      if (/(?:^|\.)google\.com$/i.test(u.hostname) && u.pathname === "/url") {
+        const real = u.searchParams.get("q") || u.searchParams.get("url");
+        if (real) return real;
+      }
+    } catch (_) {}
+    return str;
+  }
+
+  function normalizeUrlCompare(u) {
+    return String(u || "").trim().replace(/\/+$/, "").toLowerCase();
+  }
+
+  const SKIP_SERIALIZE_CLASS = [
+    "ais-turn-controls",
+    "ais-turn-showmore-bar",
+    "ais-turn-collapse-bar",
+    "ais-code-bottom-nav",
+    "ais-code-jump-group",
+    "ais-merge-btn",
+    "ais-native-copy-btn",
+    "ais-repaired-md-badge"
+  ];
+
+  function shouldSkipNode(el) {
+    const tag = el.tagName;
+    if (
+      tag === "BUTTON" ||
+      tag === "MAT-ICON" ||
+      tag === "SCRIPT" ||
+      tag === "STYLE" ||
+      tag === "MS-CHAT-TURN-OPTIONS" ||
+      tag === "MS-THOUGHT-CHUNK"
+    ) {
+      return true;
+    }
+    if (el.classList.contains("ais-raw-hidden") || el.classList.contains("thought-container")) {
+      return true;
+    }
+    for (let i = 0; i < SKIP_SERIALIZE_CLASS.length; i++) {
+      if (el.classList.contains(SKIP_SERIALIZE_CLASS[i])) return true;
+    }
+    return false;
+  }
+
+  function serializeChildren(el, asMarkdown, preserveNewlines) {
+    let out = "";
+    for (let i = 0; i < el.childNodes.length; i++) {
+      out += serializeDomNode(el.childNodes[i], asMarkdown, preserveNewlines);
+    }
+    return out;
+  }
+
+  function serializeDomNode(node, asMarkdown, preserveNewlines) {
+    if (!node) return "";
+    if (node.nodeType === 3) {
+      let val = (node.nodeValue || "").replace(/[\u2066\u2067\u2068\u2069]/g, "").replace(/\r\n/g, "\n");
+      if (!preserveNewlines) {
+        val = val.replace(/[ \t]*\n[ \t]*/g, " ");
+      }
+      return val;
+    }
+    if (node.nodeType !== 1) return "";
+    if (shouldSkipNode(node)) return "";
+
+    const tag = node.tagName;
+
+    if (tag === "BR") return "\n";
+
+    if (tag === "MS-CODE-BLOCK" || node.classList.contains("ais-code-wrapper")) {
+      const { lang, codeText } =
+        tag === "MS-CODE-BLOCK"
+          ? extractCodeBlockInfo(node)
+          : {
+              lang: (node.querySelector(".ais-code-lang")?.textContent || "").trim(),
+              codeText: node.querySelector("pre")?.textContent || ""
+            };
+      const cleanCode = codeText.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+      const fence = /```/.test(cleanCode) ? "````" : "```";
+      return asMarkdown ? `\n\n${fence}${lang}\n${cleanCode}\n${fence}\n\n` : `\n\n${cleanCode}\n\n`;
+    }
+
+    if (tag === "PRE") {
+      const cleanCode = (node.textContent || "").replace(/\r\n/g, "\n").replace(/\n+$/, "");
+      return asMarkdown ? `\n\n\`\`\`\n${cleanCode}\n\`\`\`\n\n` : `\n\n${cleanCode}\n\n`;
+    }
+
+    if (tag === "CODE") {
+      const codeTxt = (node.textContent || "").replace(/[\u2066-\u2069]/g, "");
+      return asMarkdown ? "`" + codeTxt + "`" : codeTxt;
+    }
+
+    if (tag === "A") {
+      const label = serializeChildren(node, asMarkdown, false).trim();
+      const href = unwrapGoogleRedirectUrl(node.getAttribute("href"));
+      if (!asMarkdown || !href || normalizeUrlCompare(label) === normalizeUrlCompare(href)) {
+        return label || href;
+      }
+      return `[${label}](${href})`;
+    }
+
+    if (tag === "STRONG" || tag === "B") {
+      const inner = serializeChildren(node, asMarkdown, preserveNewlines);
+      return asMarkdown && inner.trim() ? `**${inner}**` : inner;
+    }
+
+    if (tag === "EM" || tag === "I") {
+      const inner = serializeChildren(node, asMarkdown, preserveNewlines);
+      return asMarkdown && inner.trim() ? `*${inner}*` : inner;
+    }
+
+    if (/^H[1-6]$/.test(tag)) {
+      const inner = serializeChildren(node, asMarkdown, false).trim();
+      if (!inner) return "";
+      return `\n\n${asMarkdown ? "#".repeat(Number(tag[1])) + " " : ""}${inner}\n\n`;
+    }
+
+    if (tag === "UL" || tag === "OL") {
+      const items = [];
+      let idx = 0;
+      for (let i = 0; i < node.children.length; i++) {
+        const ch = node.children[i];
+        if (ch.tagName !== "LI") continue;
+        idx++;
+        const line = serializeChildren(ch, asMarkdown, false).replace(/\n{2,}/g, "\n").trim();
+        if (line) {
+          items.push(asMarkdown ? `${tag === "OL" ? `${idx}.` : "-"} ${line}` : line);
+        }
+      }
+      return items.length > 0 ? `\n\n${items.join("\n")}\n\n` : "";
+    }
+
+    if (tag === "BLOCKQUOTE") {
+      const inner = serializeChildren(node, asMarkdown, false).trim();
+      if (!inner) return "";
+      const q = asMarkdown
+        ? inner
+            .split("\n")
+            .map((l) => `> ${l}`)
+            .join("\n")
+        : inner;
+      return `\n\n${q}\n\n`;
+    }
+
+    if (tag === "HR") return asMarkdown ? "\n\n---\n\n" : "\n\n";
+
+    if (tag === "TABLE") {
+      const rows = Array.from(node.querySelectorAll("tr")).map((tr) =>
+        Array.from(tr.children).map((c) => serializeChildren(c, asMarkdown, false).replace(/\n+/g, " ").trim())
+      );
+      if (rows.length === 0) return "";
+      if (asMarkdown) {
+        const mdRows = rows.map((r) => `| ${r.join(" | ")} |`);
+        if (rows.length > 1) mdRows.splice(1, 0, `| ${rows[0].map(() => "---").join(" | ")} |`);
+        return `\n\n${mdRows.join("\n")}\n\n`;
+      }
+      return `\n\n${rows.map((r) => r.join("\t")).join("\n")}\n\n`;
+    }
+
+    if (tag === "P") {
+      const inner = serializeChildren(node, asMarkdown, false)
+        .split("\n")
+        .map((l) => l.trim())
+        .join("\n")
+        .trim();
+      return inner ? `\n\n${inner}\n\n` : "";
+    }
+
+    const inner = serializeChildren(node, asMarkdown, preserveNewlines);
+    if (tag === "DIV" || tag === "SECTION" || tag === "ARTICLE") {
+      const hasBlockChild = Boolean(node.querySelector("p, div, ul, ol, h1, h2, h3, h4, h5, h6, pre, ms-code-block, table, blockquote"));
+      if (!hasBlockChild && inner.trim()) {
+        return `\n${inner.trim()}\n`;
+      }
+    }
+    return inner;
+  }
+
+  function extractCleanTurnText(turn, opts = {}) {
+    if (!turn) return "";
+    const asMarkdown = opts.asMarkdown !== false;
+    const chunks = turn.querySelectorAll("ms-text-chunk");
+    const roots = chunks.length > 0 ? Array.from(chunks) : [turn];
+    const sections = [];
+
+    for (const chunk of roots) {
+      if (chunk.closest("ms-thought-chunk, .thought-container")) continue;
+      if (chunk.classList.contains("ais-raw-hidden")) {
+        const raw = (chunk.textContent || "").replace(/[\u2066-\u2069]/g, "").replace(/\r\n/g, "\n").trim();
+        if (raw) sections.push(raw);
+        continue;
+      }
+      const isPlainUserChunk = !chunk.querySelector("ms-cmark-node");
+      const rendered = serializeDomNode(chunk, asMarkdown, isPlainUserChunk)
+        .replace(/[ \t]+\n/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+      if (rendered) sections.push(rendered);
+    }
+
+    return sections.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
 
   function ensureJumpListener() {
     if (jumpListenerBound) return;
     jumpListenerBound = true;
+
+    let lastHoveredTurn = null;
+    document.addEventListener(
+      "pointerover",
+      (e) => {
+        const turn = e.target && e.target.closest ? e.target.closest("ms-chat-turn") : null;
+        if (!turn || turn === lastHoveredTurn) return;
+        lastHoveredTurn = turn;
+        if (!turn.querySelector(".ais-native-copy-btn")) {
+          injectTurnCopyButton(turn);
+        }
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      "pointerdown",
+      (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest("ms-chat-turn button") : null;
+        if (!btn || btn.closest(".ais-turn-controls, ms-code-block, .ais-code-wrapper")) return;
+        const iconTxt = (btn.textContent || "").trim().toLowerCase();
+        const aria = (btn.getAttribute("aria-label") || "").toLowerCase();
+        if (iconTxt.includes("more_vert") || aria.includes("more") || aria.includes("option")) {
+          lastMoreMenuTurn = btn.closest("ms-chat-turn");
+        }
+      },
+      true
+    );
+
     document.addEventListener(
       "click",
       (e) => {
+        const menuItem = e.target.closest('.cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane button');
+        if (menuItem && lastMoreMenuTurn && lastMoreMenuTurn.isConnected) {
+          const itemText = (menuItem.textContent || "").trim().toLowerCase();
+          if (itemText.includes("copy as text") || itemText.includes("copy as markdown")) {
+            const turnRef = lastMoreMenuTurn;
+            const asMarkdown = itemText.includes("markdown");
+            setTimeout(() => {
+              const clean = extractCleanTurnText(turnRef, { asMarkdown });
+              if (clean) AISPro.copyText(clean);
+            }, 60);
+          }
+        }
+
+        const nativeCopyBtn = e.target.closest(".ais-native-copy-btn");
+        if (nativeCopyBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          const turn = nativeCopyBtn.closest("ms-chat-turn");
+          if (!turn) return;
+          const clean = extractCleanTurnText(turn, { asMarkdown: true });
+          if (clean) {
+            AISPro.copyText(clean).then((ok) => {
+              if (!ok) return;
+              const iconEl = nativeCopyBtn.querySelector(".material-symbols-outlined");
+              if (iconEl) iconEl.textContent = "check";
+              nativeCopyBtn.classList.add("is-copied");
+              AISPro.showToast(t("code_copied"), 1500);
+              setTimeout(() => {
+                if (iconEl) iconEl.textContent = "content_copy";
+                nativeCopyBtn.classList.remove("is-copied");
+              }, 1500);
+            });
+          }
+          return;
+        }
+
         const turnBtn = e.target.closest(".ais-turn-jump-btn");
         if (turnBtn) {
           e.preventDefault();
@@ -494,6 +767,53 @@
     return false;
   }
 
+  function injectTurnCopyButton(turn) {
+    if (!turn || turn.querySelector(".ais-native-copy-btn")) return;
+    const buttons = turn.querySelectorAll("button");
+    let moreBtn = null;
+    let fallbackMore = null;
+    for (let i = 0; i < buttons.length; i++) {
+      const b = buttons[i];
+      if (b.closest(".ais-turn-controls, .ais-turn-showmore-bar, ms-code-block, .ais-code-wrapper")) continue;
+      const iconText = (b.querySelector(".material-symbols-outlined")?.textContent || b.textContent || "").trim().toLowerCase();
+      if (iconText === "more_vert") {
+        moreBtn = b;
+        break;
+      }
+      const aria = (b.getAttribute("aria-label") || "").toLowerCase();
+      if (!fallbackMore && (aria.includes("more options") || aria.includes("turn options"))) {
+        fallbackMore = b;
+      }
+    }
+    moreBtn = moreBtn || fallbackMore;
+    if (!moreBtn || !moreBtn.parentElement) return;
+
+    // Walk up past single-button menu wrapper without calling getComputedStyle (zero forced reflow)
+    let anchor = moreBtn;
+    let depth = 0;
+    while (anchor.parentElement && anchor.parentElement !== turn && depth < 3) {
+      const p = anchor.parentElement;
+      if (p.querySelectorAll("button").length >= 2) {
+        break;
+      }
+      anchor = p;
+      depth++;
+    }
+    const host = anchor.parentElement;
+    if (!host || host === turn) return;
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "ais-native-copy-btn mat-mdc-tooltip-trigger ms-button-borderless ms-button-icon";
+    copyBtn.setAttribute("ms-button", "");
+    copyBtn.setAttribute("variant", "icon-borderless");
+    copyBtn.setAttribute("title", t("turn_copy_msg"));
+    copyBtn.setAttribute("aria-label", t("turn_copy_msg"));
+    copyBtn.innerHTML =
+      '<span class="material-symbols-outlined notranslate ms-button-icon-symbol" aria-hidden="true">content_copy</span>';
+    host.insertBefore(copyBtn, anchor);
+  }
+
   function injectTurnControls(scope) {
     ensureJumpListener();
     const turns = scope.querySelectorAll("ms-chat-turn");
@@ -523,6 +843,31 @@
   AISPro.Markdown = {
     renderMarkdown,
     balanceNestedFences,
+
+    refreshUiLabels() {
+      document.querySelectorAll(".ais-native-copy-btn").forEach((btn) => {
+        const label = t("turn_copy_msg");
+        btn.title = label;
+        btn.setAttribute("aria-label", label);
+      });
+      document.querySelectorAll(".ais-turn-jump-btn").forEach((btn) => {
+        const act = btn.getAttribute("data-action");
+        btn.title = t(act === "bottom" ? "turn_jump_end" : act === "shorten" ? "turn_shorten_btn" : "turn_jump_start");
+      });
+      document.querySelectorAll(".ais-code-jump-btn").forEach((btn) => {
+        btn.title = t(btn.getAttribute("data-edge") === "bottom" ? "code_jump_end" : "code_jump_start");
+      });
+      document.querySelectorAll(".ais-code-bottom-btn").forEach((btn) => {
+        btn.textContent = t("code_top_btn");
+      });
+      document.querySelectorAll(".ais-merge-btn").forEach((btn) => {
+        btn.textContent = t("code_unify_btn");
+        btn.title = t("code_unify_title");
+      });
+      document.querySelectorAll(".ais-copy-code-btn").forEach((btn) => {
+        if (!btn.textContent.includes("!")) btn.textContent = t("code_copy");
+      });
+    },
 
     processRoot(rootEl) {
       const s = AISPro.settings;

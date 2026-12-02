@@ -7,7 +7,81 @@
   const URL_REGEX = /https?:\/\/\S+/g;
 
   const checkedCache = new WeakMap();
+  const isolatedNodes = new WeakMap();
   const boundInputs = new WeakSet();
+  const TECH_TOKEN_RE =
+    /(?<![A-Za-z0-9_.\-/])(?:[._/\-]+[A-Za-z0-9][A-Za-z0-9._/\-:]*|[A-Za-z0-9][A-Za-z0-9._/\-:]*[_/\-]+)(?![A-Za-z0-9_.\-/])/g;
+
+  // Strip invisible Unicode BiDi isolate controls when user manually Ctrl+C copies from a turn
+  document.addEventListener("copy", (e) => {
+    if (!AISPro.settings.enabled || !e.clipboardData) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) return;
+    const anchor = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+    if (!anchor || !anchor.closest("ms-chat-turn")) return;
+    const text = sel.toString();
+    if (!/[\u2066-\u2069]/.test(text)) return;
+    e.clipboardData.setData("text/plain", text.replace(/[\u2066-\u2069]/g, ""));
+    e.preventDefault();
+  });
+
+  function isTurnCurrentlyStreaming(el) {
+    const turn = el && el.closest ? el.closest("ms-chat-turn") : null;
+    if (!turn) return false;
+    if (turn.querySelector('[aria-label*="Stop"], .streaming, mat-spinner')) return true;
+    if (AISPro.Performance && AISPro.Performance.isGlobalStreaming && AISPro.Performance.isGlobalStreaming()) {
+      const turns = document.querySelectorAll("ms-chat-turn");
+      return turns.length > 0 && turns[turns.length - 1] === turn;
+    }
+    return false;
+  }
+
+  function isolateTechnicalTokens(el) {
+    if (!el || !el.isConnected || isTurnCurrentlyStreaming(el)) return;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        let p = node.parentElement;
+        while (p && p !== el) {
+          const tag = p.tagName;
+          if (
+            tag === "CODE" ||
+            tag === "PRE" ||
+            tag === "MS-CODE-BLOCK" ||
+            tag === "TEXTAREA" ||
+            tag === "INPUT" ||
+            tag === "BUTTON" ||
+            tag === "SCRIPT" ||
+            tag === "STYLE" ||
+            tag === "MAT-ICON" ||
+            p.classList.contains("ais-code-wrapper")
+          ) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          p = p.parentElement;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+
+    let node;
+    while ((node = walker.nextNode())) {
+      const val = node.nodeValue;
+      if (!val || val.length < 2 || isolatedNodes.get(node) === val) continue;
+      if (!/[A-Za-z0-9]/.test(val) || !/[._/\-]/.test(val)) {
+        isolatedNodes.set(node, val);
+        continue;
+      }
+      TECH_TOKEN_RE.lastIndex = 0;
+      const updated = val.replace(TECH_TOKEN_RE, (tok) => {
+        if (tok.includes("\u2066")) return tok;
+        return `\u2066${tok}\u2069`;
+      });
+      if (updated !== val) {
+        node.nodeValue = updated;
+      }
+      isolatedNodes.set(node, node.nodeValue);
+    }
+  }
 
   const BLOCK_SELECTOR = [
     "ms-chat-turn ms-cmark-node p",
@@ -129,10 +203,19 @@
 
     const raw = getTextExcludingCode(el);
     const sig = raw.length + ":" + raw.slice(0, 32) + ":" + raw.slice(-16);
-    if (checkedCache.get(el) === sig) return;
+    if (checkedCache.get(el) === sig) {
+      if (el.getAttribute("data-ais-dir") === "rtl") {
+        isolateTechnicalTokens(el);
+      }
+      return;
+    }
     checkedCache.set(el, sig);
 
-    syncRtlOnly(el, isPersianDominant(raw, threshold));
+    const rtl = isPersianDominant(raw, threshold);
+    syncRtlOnly(el, rtl);
+    if (rtl) {
+      isolateTechnicalTokens(el);
+    }
   }
 
   function syncEditTextareaHeight(ta) {

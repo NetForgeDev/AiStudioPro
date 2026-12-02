@@ -11,7 +11,7 @@
   const CURRENT_VERSION =
     (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest
       ? chrome.runtime.getManifest().version
-      : "") || "1.4.0";
+      : "") || "1.5.0";
 
   let headerDockEl = null;
   let modalBackdrop = null;
@@ -600,7 +600,7 @@
         <div class="ais-modal-header">
           <div class="ais-modal-title">
             <span>${AISPro.escapeHtml(t("app_name"))}</span>
-            <span class="ais-version-pill ${isUpdateAvailable() ? "has-update" : ""}">v${AISPro.escapeHtml(CURRENT_VERSION)}${isUpdateAvailable() ? " • !" : ""}</span>
+            <span class="ais-version-pill ${isUpdateAvailable() ? "has-update" : ""}">${AISPro.escapeHtml(verLabel)}</span>
             <span class="ais-modal-badge">${AISPro.escapeHtml(t("app_tagline"))}</span>
           </div>
           <div class="ais-modal-header-actions">
@@ -621,7 +621,6 @@
         </div>
       </div>
     `;
-    modalBackdrop.querySelector(".ais-version-pill").textContent = verLabel;
   }
 
   function renderModalBody() {

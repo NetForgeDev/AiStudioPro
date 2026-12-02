@@ -168,7 +168,9 @@
     elFixRaw.checked = Boolean(currentSettings.fixRawMarkdown);
     elFixNested.checked = Boolean(currentSettings.fixNestedMarkdown);
     elPerfShield.checked = Boolean(
-      currentSettings.perfScrollIsolation !== false && currentSettings.perfDebounceInput !== false
+      currentSettings.perfScrollIsolation !== false &&
+        currentSettings.perfBlockLiveTokenCount !== false &&
+        currentSettings.perfFastInputBox !== false
     );
 
     try {
@@ -208,7 +210,9 @@
     elPerfShield.addEventListener("change", () =>
       save({
         perfScrollIsolation: elPerfShield.checked,
-        perfDebounceInput: elPerfShield.checked
+        perfDebounceInput: elPerfShield.checked,
+        perfBlockLiveTokenCount: elPerfShield.checked,
+        perfFastInputBox: elPerfShield.checked
       })
     );
 
