@@ -2,6 +2,12 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.5.1] - 2026-12-02
+
+### Fixed
+- Integrated per-message jump-to-bottom (`↓`) and shorten buttons directly inside AI Studio's native floating turn options pill using crisp inline SVGs, eliminating overlap with the Edit button and subsetted Google Symbols font fallback issues.
+- Prevented turn action buttons from injecting onto the message header (`User • ...`) on newly created messages before native toolbar buttons finish mounting.
+
 ## [1.5.0] - 2026-12-02
 
 ### Added

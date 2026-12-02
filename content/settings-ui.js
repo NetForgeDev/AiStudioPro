@@ -11,7 +11,7 @@
   const CURRENT_VERSION =
     (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest
       ? chrome.runtime.getManifest().version
-      : "") || "1.5.0";
+      : "") || "1.5.1";
 
   let headerDockEl = null;
   let modalBackdrop = null;
@@ -695,15 +695,27 @@
 
     if (!barRoot) {
       const btns = document.querySelectorAll(
-        'ms-header-root button, ms-page-header button, ms-toolbar button, header button, [class*="toolbar"] button'
+        'ms-header-root button, ms-page-header button, ms-toolbar button, header button, [class*="toolbar"] button, [class*="header"] button'
       );
       for (let i = 0; i < btns.length; i++) {
         const b = btns[i];
         if (b.closest(".ais-header-dock")) continue;
         const r = b.getBoundingClientRect();
         if (r.width > 0 && r.top >= 0 && r.top < 85 && r.left > window.innerWidth * 0.45) {
-          barRoot = b.parentElement;
-          break;
+          let p = b.parentElement;
+          for (let d = 0; d < 5 && p && p !== document.body; d++) {
+            const nativeCount = p.querySelectorAll(
+              "button:not(.ais-header-pro-btn):not(.ais-header-scroll-btn)"
+            ).length;
+            const cs = getComputedStyle(p);
+            const isRowFlex = cs.display.includes("flex") && !cs.flexDirection.startsWith("column");
+            if (isRowFlex && nativeCount >= 3) {
+              barRoot = p;
+              break;
+            }
+            p = p.parentElement;
+          }
+          if (barRoot) break;
         }
       }
     }

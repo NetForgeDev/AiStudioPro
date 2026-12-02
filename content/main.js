@@ -92,6 +92,7 @@
     ".ais-code-jump-group",
     ".ais-merge-btn",
     ".ais-native-copy-btn",
+    ".ais-turn-control-btn",
     ".ais-repaired-md",
     ".ais-fast-input-wrap",
     ".ais-inline-fast-ta",

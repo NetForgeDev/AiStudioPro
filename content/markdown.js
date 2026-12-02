@@ -36,6 +36,7 @@
     "ais-code-jump-group",
     "ais-merge-btn",
     "ais-native-copy-btn",
+    "ais-turn-control-btn",
     "ais-repaired-md-badge"
   ];
 
@@ -228,9 +229,8 @@
       (e) => {
         const turn = e.target && e.target.closest ? e.target.closest("ms-chat-turn") : null;
         if (!turn || turn === lastHoveredTurn) return;
-        lastHoveredTurn = turn;
-        if (!turn.querySelector(".ais-native-copy-btn")) {
-          injectTurnCopyButton(turn);
+        if (turn.querySelector(".ais-native-copy-btn") || injectTurnCopyButton(turn)) {
+          lastHoveredTurn = turn;
         }
       },
       { passive: true }
@@ -289,7 +289,7 @@
           return;
         }
 
-        const turnBtn = e.target.closest(".ais-turn-jump-btn");
+        const turnBtn = e.target.closest(".ais-turn-jump-btn, .ais-turn-control-btn");
         if (turnBtn) {
           e.preventDefault();
           e.stopPropagation();
@@ -768,7 +768,8 @@
   }
 
   function injectTurnCopyButton(turn) {
-    if (!turn || turn.querySelector(".ais-native-copy-btn")) return;
+    if (!turn) return false;
+    if (turn.querySelector(".ais-native-copy-btn")) return true;
     const buttons = turn.querySelectorAll("button");
     let moreBtn = null;
     let fallbackMore = null;
@@ -786,32 +787,56 @@
       }
     }
     moreBtn = moreBtn || fallbackMore;
-    if (!moreBtn || !moreBtn.parentElement) return;
+    if (!moreBtn || !moreBtn.parentElement) return false;
 
-    // Walk up past single-button menu wrapper without calling getComputedStyle (zero forced reflow)
+    // Walk up only inside the floating options pill; never climb into the turn header or body
     let anchor = moreBtn;
+    let host = null;
     let depth = 0;
     while (anchor.parentElement && anchor.parentElement !== turn && depth < 3) {
       const p = anchor.parentElement;
-      if (p.querySelectorAll("button").length >= 2) {
+      if (p.querySelector("ms-text-chunk, ms-cmark-node, .author-label") || p.classList.contains("turn-header")) {
+        break;
+      }
+      const nativeBtns = p.querySelectorAll("button:not(.ais-turn-control-btn):not(.ais-native-copy-btn)");
+      if (nativeBtns.length >= 2) {
+        host = p;
         break;
       }
       anchor = p;
       depth++;
     }
-    const host = anchor.parentElement;
-    if (!host || host === turn) return;
+    if (!host) return false;
 
-    const copyBtn = document.createElement("button");
-    copyBtn.type = "button";
-    copyBtn.className = "ais-native-copy-btn mat-mdc-tooltip-trigger ms-button-borderless ms-button-icon";
-    copyBtn.setAttribute("ms-button", "");
-    copyBtn.setAttribute("variant", "icon-borderless");
-    copyBtn.setAttribute("title", t("turn_copy_msg"));
-    copyBtn.setAttribute("aria-label", t("turn_copy_msg"));
-    copyBtn.innerHTML =
+    const makeNativeBtn = (extraClass, innerHtml, titleText, actionAttr) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `${extraClass} mat-mdc-tooltip-trigger ms-button-borderless ms-button-icon`;
+      btn.setAttribute("ms-button", "");
+      btn.setAttribute("variant", "icon-borderless");
+      btn.setAttribute("title", titleText);
+      btn.setAttribute("aria-label", titleText);
+      if (actionAttr) btn.setAttribute("data-action", actionAttr);
+      btn.innerHTML = innerHtml;
+      return btn;
+    };
+
+    if (!host.querySelector(".ais-turn-control-btn")) {
+      const downSvg =
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>';
+      const shortenSvg =
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="7 6 12 11 17 6"></polyline><polyline points="7 18 12 13 17 18"></polyline></svg>';
+      const downBtn = makeNativeBtn("ais-turn-control-btn", downSvg, t("turn_jump_end"), "bottom");
+      const shortenBtn = makeNativeBtn("ais-turn-control-btn", shortenSvg, t("turn_shorten_btn"), "shorten");
+      host.insertBefore(shortenBtn, host.firstChild);
+      host.insertBefore(downBtn, host.firstChild);
+    }
+
+    const copyIcon =
       '<span class="material-symbols-outlined notranslate ms-button-icon-symbol" aria-hidden="true">content_copy</span>';
+    const copyBtn = makeNativeBtn("ais-native-copy-btn", copyIcon, t("turn_copy_msg"), "");
     host.insertBefore(copyBtn, anchor);
+    return true;
   }
 
   function injectTurnControls(scope) {
@@ -820,16 +845,8 @@
     for (let i = 0; i < turns.length; i++) {
       const turn = turns[i];
       if (injectedTurnNav.has(turn)) continue;
-      if (!turn.querySelector(".ais-turn-controls-top")) {
+      if (!turn.querySelector(".ais-turn-controls-bottom")) {
         injectedTurnNav.add(turn);
-        const topNav = document.createElement("div");
-        topNav.className = "ais-turn-controls ais-turn-controls-top";
-        topNav.innerHTML = `
-          <button type="button" class="ais-turn-jump-btn" data-action="bottom" title="${AISPro.escapeHtml(t("turn_jump_end"))}">↓</button>
-          <button type="button" class="ais-turn-jump-btn" data-action="shorten" title="${AISPro.escapeHtml(t("turn_shorten_btn"))}">⊟</button>
-        `;
-        turn.insertBefore(topNav, turn.firstChild);
-
         const bottomNav = document.createElement("div");
         bottomNav.className = "ais-turn-controls ais-turn-controls-bottom";
         bottomNav.innerHTML = `
@@ -850,7 +867,7 @@
         btn.title = label;
         btn.setAttribute("aria-label", label);
       });
-      document.querySelectorAll(".ais-turn-jump-btn").forEach((btn) => {
+      document.querySelectorAll(".ais-turn-jump-btn, .ais-turn-control-btn").forEach((btn) => {
         const act = btn.getAttribute("data-action");
         btn.title = t(act === "bottom" ? "turn_jump_end" : act === "shorten" ? "turn_shorten_btn" : "turn_jump_start");
       });

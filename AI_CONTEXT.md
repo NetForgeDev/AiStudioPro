@@ -7,7 +7,7 @@
 ## 1. Project Overview
 - **Name:** `AiStudioPro` (`NetForgeDev/AiStudioPro`)
 - **Type:** Chrome Extension (**Manifest V3**) targeting `https://aistudio.google.com/*`
-- **Current Version:** `1.5.0`
+- **Current Version:** `1.5.1`
 - **License:** All Rights Reserved — Copyright © 2026 NetForgeDev (no redistribution or store re-uploads without written permission)
 - **UI Language:** Bilingual (`en` default, switchable to `fa` RTL via `shared/i18n.js`), matching Google AI Studio's native Material Design (`--mat-sys-*` dark/light variables) and rendering Persian UI with `--ais-ui-persian-stack`.
 - **Goal:** Upgrade Google AI Studio with targeted Persian typography, smart Persian-only RTL, long/nested Markdown repair, and aggressive zero-lag performance optimizations without breaking any native AI Studio functionality.
