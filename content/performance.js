@@ -2,6 +2,7 @@
   "use strict";
 
   const AISPro = (root.__AISPro = root.__AISPro || {});
+  const t = (k, v) => (root.__AIS_I18N ? root.__AIS_I18N.t(k, v, AISPro.settings.uiLanguage) : k);
   const ISOLATED_TYPING_EVENTS = [
     "beforeinput",
     "keydown",
@@ -545,14 +546,14 @@
       bar.addEventListener("click", (e) => {
         e.stopPropagation();
         const isTrunc = pre.classList.toggle("ais-code-truncated");
-        bar.textContent = isTrunc ? `Show more (${linesCount} lines)` : "Show less";
+        bar.textContent = isTrunc ? t("show_more_lines", { lines: linesCount }) : t("show_less");
       });
       pre.parentElement.appendChild(bar);
     }
     if (bar) {
       bar.textContent = pre.classList.contains("ais-code-truncated")
-        ? `Show more (${linesCount} lines)`
-        : "Show less";
+        ? t("show_more_lines", { lines: linesCount })
+        : t("show_less");
     }
   }
 
@@ -580,7 +581,7 @@
     const target = turn.querySelector("ms-cmark-node p, ms-cmark-node li, ms-cmark-node h1, ms-cmark-node h2, ms-text-chunk");
     const raw = ((target ? target.textContent : turn.textContent) || "").trim().replace(/\s+/g, " ");
     const snippet = raw.slice(0, 75);
-    return `Turn #${idx + 1}${snippet ? ": " + snippet + (raw.length > 75 ? "..." : "") : ""}`;
+    return `${t("turn_label", { num: idx + 1 })}${snippet ? ": " + snippet + (raw.length > 75 ? "..." : "") : ""}`;
   }
 
   function collapseSingleTurn(turn, idx) {
@@ -588,7 +589,7 @@
     if (!bar) {
       bar = document.createElement("div");
       bar.className = "ais-turn-collapse-bar";
-      bar.innerHTML = `<span>${AISPro.escapeHtml(getTurnPreviewSnippet(turn, idx))}</span><strong>Expand</strong>`;
+      bar.innerHTML = `<span>${AISPro.escapeHtml(getTurnPreviewSnippet(turn, idx))}</span><strong>${AISPro.escapeHtml(t("expand"))}</strong>`;
       bar.addEventListener("click", (e) => {
         e.stopPropagation();
         if (turn.classList.contains("ais-turn-is-collapsed")) {
@@ -604,7 +605,7 @@
       if (!ch.classList.contains("ais-turn-collapse-bar")) ch.classList.add("ais-turn-body-hidden");
     });
     const strong = bar.querySelector("strong");
-    if (strong) strong.textContent = "Expand";
+    if (strong) strong.textContent = t("expand");
   }
 
   function expandSingleTurn(turn) {
@@ -619,16 +620,16 @@
     if (!bar) {
       bar = document.createElement("div");
       bar.className = "ais-turn-showmore-bar";
-      bar.innerHTML = `<button type="button" class="ais-turn-showmore-btn">Show more</button>`;
+      bar.innerHTML = `<button type="button" class="ais-turn-showmore-btn">${AISPro.escapeHtml(t("show_more"))}</button>`;
       bar.querySelector("button").addEventListener("click", (e) => {
         e.stopPropagation();
         const isTrunc = turn.classList.toggle("ais-turn-truncated");
-        e.currentTarget.textContent = isTrunc ? "Show more" : "Show less";
+        e.currentTarget.textContent = t(isTrunc ? "show_more" : "show_less");
       });
       turn.appendChild(bar);
     }
     const btn = bar.querySelector("button");
-    if (btn) btn.textContent = "Show more";
+    if (btn) btn.textContent = t("show_more");
   }
 
   function untruncateSingleTurn(turn) {
@@ -936,7 +937,7 @@
       });
       document.querySelectorAll(".ais-code-truncated").forEach((pre) => pre.classList.remove("ais-code-truncated"));
       document.querySelectorAll(".ais-code-showmore-bar").forEach((bar) => {
-        bar.textContent = "Show less";
+        bar.textContent = t("show_less");
       });
     },
 

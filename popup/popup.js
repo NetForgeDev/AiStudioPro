@@ -2,8 +2,13 @@
   "use strict";
 
   const DEFAULTS = globalThis.__AIS_DEFAULTS || {};
+  const I18N = globalThis.__AIS_I18N;
+  const t = (k, v) => (I18N ? I18N.t(k, v, currentSettings.uiLanguage) : k);
+  const getLang = () => (I18N ? I18N.getLang(currentSettings.uiLanguage) : "en");
+
   let allFonts = [];
   let currentSettings = Object.assign({}, DEFAULTS);
+  let customStyleEl = null;
 
   const elEnabled = document.getElementById("opt-enabled");
   const elFontSearch = document.getElementById("font-search");
@@ -17,6 +22,7 @@
   const elStatus = document.getElementById("status-msg");
   const elVersion = document.getElementById("popup-version");
   const elUpdateLink = document.getElementById("popup-update-link");
+  const elLangBtn = document.getElementById("btn-lang-toggle");
 
   function setStatus(text) {
     elStatus.textContent = text;
@@ -25,6 +31,34 @@
         if (elStatus.textContent === text) elStatus.textContent = "";
       }, 2400);
     }
+  }
+
+  function syncPopupPersianFont() {
+    const chosen = currentSettings.customFontName || currentSettings.fontFamily || "Vazirmatn";
+    const safe = String(chosen).replace(/["'\\]/g, "");
+    document.documentElement.style.setProperty("--ais-popup-persian-font", `"${safe}"`);
+
+    if (currentSettings.customFontName && currentSettings.customFontDataUrl) {
+      if (!customStyleEl) {
+        customStyleEl = document.createElement("style");
+        document.head.appendChild(customStyleEl);
+      }
+      const cName = currentSettings.customFontName.replace(/["'\\]/g, "");
+      customStyleEl.textContent = `@font-face { font-family: "${cName}"; src: url("${currentSettings.customFontDataUrl}"); font-display: swap; }`;
+    } else if (customStyleEl) {
+      customStyleEl.textContent = "";
+    }
+  }
+
+  function applyPopupLanguage() {
+    const lang = getLang();
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
+    if (elLangBtn) elLangBtn.textContent = lang === "fa" ? "EN" : "FA";
+    if (I18N) I18N.applyDomTranslations(document, lang);
+    syncPopupPersianFont();
+    renderFontSelect(elFontSearch.value);
+    renderUpdatePill(currentSettings.aisUpdateInfo, currentSettings.aisIgnoredUpdateVersion || "");
   }
 
   const normalizeFont = (name) => String(name || "").trim().toLowerCase();
@@ -44,7 +78,7 @@
     if (customName && !q) {
       const customOpt = document.createElement("option");
       customOpt.value = "__custom__";
-      customOpt.textContent = `★ Custom: ${customName}`;
+      customOpt.textContent = `★ ${t("font_custom_prefix", { name: customName })}`;
       customOpt.selected = true;
       elFontSelect.appendChild(customOpt);
     }
@@ -52,7 +86,7 @@
     if (list.length === 0) {
       const opt = document.createElement("option");
       opt.value = currentFont;
-      opt.textContent = "No matching fonts found";
+      opt.textContent = t("font_none");
       elFontSelect.appendChild(opt);
       return;
     }
@@ -60,7 +94,6 @@
     const isSelectedFont = (f) =>
       !customName && (normalizeFont(f.fontId) === currentNorm || normalizeFont(f.displayName) === currentNorm);
 
-    // Pin active font at top so it is never truncated out when OS has >150 fonts
     let ordered = list;
     let foundSelected = false;
     if (!q && !customName) {
@@ -81,11 +114,7 @@
       const opt = document.createElement("option");
       opt.value = f.fontId;
       const selected = !foundSelected && isSelectedFont(f);
-      opt.textContent = selected
-        ? `✓ ${f.displayName}`
-        : f.isPersianLikely
-          ? `★ ${f.displayName}`
-          : f.displayName;
+      opt.textContent = selected ? `✓ ${f.displayName}` : f.isPersianLikely ? `★ ${f.displayName}` : f.displayName;
       if (selected) {
         opt.selected = true;
         foundSelected = true;
@@ -102,14 +131,14 @@
   async function sendToActiveTab(message) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || !tab.id || !tab.url || !tab.url.startsWith("https://aistudio.google.com/")) {
-      setStatus("Open an aistudio.google.com tab first.");
+      setStatus(t("popup_open_aistudio"));
       return false;
     }
     try {
       await chrome.tabs.sendMessage(tab.id, message);
       return true;
     } catch (_) {
-      setStatus("Please refresh the AI Studio tab once.");
+      setStatus(t("popup_refresh_tab"));
       return false;
     }
   }
@@ -117,7 +146,7 @@
   function renderUpdatePill(info, ignoredVersion) {
     if (!elUpdateLink) return;
     if (info && info.hasUpdate && info.latestVersion && info.latestVersion !== ignoredVersion) {
-      elUpdateLink.textContent = `Update available: v${info.latestVersion} ↗`;
+      elUpdateLink.textContent = t("popup_update_avail", { ver: info.latestVersion });
       elUpdateLink.href = info.releaseUrl || "https://github.com/NetForgeDev/AiStudioPro/releases/latest";
       elUpdateLink.style.display = "inline-block";
     } else {
@@ -131,12 +160,6 @@
     }
     const stored = await chrome.storage.local.get(null);
     currentSettings = Object.assign({}, DEFAULTS, stored);
-    renderUpdatePill(stored.aisUpdateInfo, stored.aisIgnoredUpdateVersion || "");
-    chrome.runtime.sendMessage({ type: "GET_UPDATE_STATUS" }).then((res) => {
-      if (res && res.ok && res.info) {
-        renderUpdatePill(res.info, stored.aisIgnoredUpdateVersion || "");
-      }
-    }).catch(() => {});
 
     elEnabled.checked = Boolean(currentSettings.enabled);
     elFontSize.value = String(currentSettings.fontSize || 15);
@@ -162,7 +185,21 @@
         { fontId: "Tahoma", displayName: "Tahoma", isPersianLikely: true }
       ];
     }
-    renderFontSelect("");
+
+    applyPopupLanguage();
+
+    chrome.runtime.sendMessage({ type: "GET_UPDATE_STATUS" }).then((res) => {
+      if (res && res.ok && res.info) {
+        currentSettings.aisUpdateInfo = res.info;
+        renderUpdatePill(res.info, currentSettings.aisIgnoredUpdateVersion || "");
+      }
+    }).catch(() => {});
+
+    elLangBtn?.addEventListener("click", async () => {
+      const nextLang = getLang() === "fa" ? "en" : "fa";
+      await save({ uiLanguage: nextLang });
+      applyPopupLanguage();
+    });
 
     elEnabled.addEventListener("change", () => save({ enabled: elEnabled.checked }));
     elBidi.addEventListener("change", () => save({ smartBidi: elBidi.checked }));
@@ -176,11 +213,12 @@
     );
 
     elFontSearch.addEventListener("input", () => renderFontSelect(elFontSearch.value));
-    elFontSelect.addEventListener("change", () => {
+    elFontSelect.addEventListener("change", async () => {
       if (elFontSelect.value === "__custom__") return;
-      save({ fontFamily: elFontSelect.value, customFontName: "", customFontDataUrl: "" });
+      await save({ fontFamily: elFontSelect.value, customFontName: "", customFontDataUrl: "" });
+      syncPopupPersianFont();
       renderFontSelect(elFontSearch.value);
-      setStatus(`Font set to ${elFontSelect.value}.`);
+      setStatus(t("popup_font_saved", { font: elFontSelect.value }));
     });
 
     elFontSize.addEventListener("input", () => {
@@ -195,33 +233,23 @@
     });
 
     document.getElementById("btn-collapse-code").addEventListener("click", async () => {
-      if (await sendToActiveTab({ type: "COLLAPSE_ALL_CODE" })) {
-        setStatus("All code blocks collapsed.");
-      }
+      if (await sendToActiveTab({ type: "COLLAPSE_ALL_CODE" })) setStatus(t("toast_code_collapsed"));
     });
 
     document.getElementById("btn-expand-code").addEventListener("click", async () => {
-      if (await sendToActiveTab({ type: "EXPAND_ALL_CODE" })) {
-        setStatus("All code blocks expanded.");
-      }
+      if (await sendToActiveTab({ type: "EXPAND_ALL_CODE" })) setStatus(t("toast_code_expanded"));
     });
 
     document.getElementById("btn-collapse-turns").addEventListener("click", async () => {
-      if (await sendToActiveTab({ type: "COLLAPSE_ALL_TURNS" })) {
-        setStatus("All messages shortened.");
-      }
+      if (await sendToActiveTab({ type: "COLLAPSE_ALL_TURNS" })) setStatus(t("toast_turns_shortened"));
     });
 
     document.getElementById("btn-expand-turns").addEventListener("click", async () => {
-      if (await sendToActiveTab({ type: "EXPAND_ALL_TURNS" })) {
-        setStatus("All messages expanded.");
-      }
+      if (await sendToActiveTab({ type: "EXPAND_ALL_TURNS" })) setStatus(t("toast_turns_expanded"));
     });
 
     document.getElementById("btn-repair-now").addEventListener("click", async () => {
-      if (await sendToActiveTab({ type: "RUN_REPAIR_NOW" })) {
-        setStatus("Page scanned and repaired.");
-      }
+      if (await sendToActiveTab({ type: "RUN_REPAIR_NOW" })) setStatus(t("toast_repaired"));
     });
   }
 

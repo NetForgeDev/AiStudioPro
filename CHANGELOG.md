@@ -2,6 +2,18 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.4.0] - 2026-12-02
+
+### Added
+- Full bilingual extension interface (`English` default and `Persian` RTL) via centralized `shared/i18n.js` with English fallback and instant `EN / FA` switching in both the popup and settings modal.
+- Readable Persian UI font stack (`--ais-ui-persian-stack` & `--ais-popup-persian-font`) automatically honoring selected system or uploaded custom fonts.
+
+### Changed
+- Refactored `content/settings-ui.js` to a compact schema-driven renderer and updated `content/styles.css` to CSS Logical Properties for seamless automatic LTR/RTL mirroring.
+
+### Fixed
+- Eliminated unwanted scrollbar in the extension popup when switched to Persian RTL mode.
+
 ## [1.3.2] - 2026-12-01
 
 ### Improved

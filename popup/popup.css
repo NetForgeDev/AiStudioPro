@@ -5,18 +5,30 @@
 }
 
 body {
-  width: 340px;
+  width: 360px;
   background: #13161d;
   color: #e8eaed;
   font-family: "Inter", "Segoe UI", system-ui, sans-serif;
   font-size: 13px;
+  overflow-x: hidden;
+}
+
+html[dir="rtl"] body,
+html[dir="rtl"] :is(button, input, select, span, a, strong, p, h1) {
+  font-family: var(--ais-popup-persian-font, "Vazirmatn"), "Vazirmatn", "Vazir", "IRANSansX", "IRANSans", "Shabnam", "Sahel", "Dana", "Segoe UI", Tahoma, sans-serif;
+  letter-spacing: 0;
+}
+
+html[dir="rtl"] body {
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
 .wrap {
-  padding: 14px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 9px;
 }
 
 .header {
@@ -83,10 +95,10 @@ body {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 12px;
-  padding: 11px 12px;
+  padding: 9px 11px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .card-title {
@@ -168,10 +180,30 @@ body {
   border-color: rgba(138, 180, 248, 0.35);
 }
 
+.lang-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  color: #e8eaed;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.lang-btn:hover {
+  color: #8ab4f8;
+  background: rgba(138, 180, 248, 0.14);
+  border-color: rgba(138, 180, 248, 0.35);
+}
+
 .switch {
   position: relative;
   width: 40px;
   height: 22px;
+  direction: ltr;
 }
 
 .switch input {

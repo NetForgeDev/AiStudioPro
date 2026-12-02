@@ -2,6 +2,7 @@
   "use strict";
 
   const AISPro = (root.__AISPro = root.__AISPro || {});
+  const t = (k, v) => (root.__AIS_I18N ? root.__AIS_I18N.t(k, v, AISPro.settings.uiLanguage) : k);
   const processedRaw = new WeakSet();
   const processedNested = new WeakSet();
   const injectedMergeBtn = new WeakSet();
@@ -176,10 +177,10 @@
     const highlighted = highlightCode(code, lang);
     const encodedRaw = AISPro.escapeHtml(encodeURIComponent(code));
     const linesCount = (code || "").split(/\r?\n/).length;
-    const headerJump = `<button type="button" class="ais-code-jump-btn" data-edge="top" title="Jump to start of block">↑</button><button type="button" class="ais-code-jump-btn" data-edge="bottom" title="Jump to end of block">↓</button>`;
+    const headerJump = `<button type="button" class="ais-code-jump-btn" data-edge="top" title="${AISPro.escapeHtml(t("code_jump_start"))}">↑</button><button type="button" class="ais-code-jump-btn" data-edge="bottom" title="${AISPro.escapeHtml(t("code_jump_end"))}">↓</button>`;
     const bottomNav =
       linesCount >= 16
-        ? `<div class="ais-code-bottom-nav"><button type="button" class="ais-code-bottom-btn" data-edge="top">↑ Top of Block</button></div>`
+        ? `<div class="ais-code-bottom-nav"><button type="button" class="ais-code-bottom-btn" data-edge="top">${AISPro.escapeHtml(t("code_top_btn"))}</button></div>`
         : "";
     return `
       <div class="ais-code-wrapper" data-raw-code="${encodedRaw}">
@@ -187,7 +188,7 @@
           <span class="ais-code-lang">${displayLang}</span>
           <div class="ais-code-actions">
             ${headerJump}
-            <button type="button" class="ais-code-btn ais-copy-code-btn">Copy</button>
+            <button type="button" class="ais-code-btn ais-copy-code-btn">${AISPro.escapeHtml(t("code_copy"))}</button>
           </div>
         </div>
         <pre><code>${highlighted}</code></pre>
@@ -342,8 +343,8 @@
         const wrapper = copyBtn.closest(".ais-code-wrapper");
         const encoded = wrapper ? wrapper.getAttribute("data-raw-code") : "";
         if (encoded && (await AISPro.copyText(decodeURIComponent(encoded)))) {
-          copyBtn.textContent = "Copied!";
-          setTimeout(() => { copyBtn.textContent = "Copy"; }, 1500);
+          copyBtn.textContent = t("code_copied");
+          setTimeout(() => { copyBtn.textContent = t("code_copy"); }, 1500);
         }
         return;
       }
@@ -354,11 +355,11 @@
         if (showingRaw) {
           originalEl.classList.add("ais-raw-hidden");
           container.querySelector(".ais-repaired-body").style.display = "block";
-          toggleBtn.textContent = "Auto-Rendered Long Markdown (click for raw)";
+          toggleBtn.textContent = t("badge_raw_repaired");
         } else {
           originalEl.classList.remove("ais-raw-hidden");
           container.querySelector(".ais-repaired-body").style.display = "none";
-          toggleBtn.textContent = "Raw View (click to restore repaired)";
+          toggleBtn.textContent = t("badge_raw_original");
         }
       }
     });
@@ -440,7 +441,7 @@
     parts.length = lastRelevantCount;
 
     if (collectedNodes.length <= 1) {
-      AISPro.showToast("No broken nested fragments found after this code block.");
+      AISPro.showToast(t("toast_no_fragments"));
       return false;
     }
 
@@ -448,7 +449,7 @@
     const wrapper = document.createElement("div");
     wrapper.className = "ais-repaired-md";
     wrapper.innerHTML = `
-      <div class="ais-repaired-md-badge">Unified Nested Block (click to restore original)</div>
+      <div class="ais-repaired-md-badge">${AISPro.escapeHtml(t("badge_nested_unified"))}</div>
       <div class="ais-repaired-body">${renderCodeBoxHtml(combined, lang || "markdown")}</div>
     `;
 
@@ -463,8 +464,8 @@
         const box = copyBtn.closest(".ais-code-wrapper");
         const encoded = box ? box.getAttribute("data-raw-code") : "";
         if (encoded && (await AISPro.copyText(decodeURIComponent(encoded)))) {
-          copyBtn.textContent = "Copied!";
-          setTimeout(() => { copyBtn.textContent = "Copy"; }, 1500);
+          copyBtn.textContent = t("code_copied");
+          setTimeout(() => { copyBtn.textContent = t("code_copy"); }, 1500);
         }
         return;
       }
@@ -476,9 +477,7 @@
           node.classList.toggle("ais-raw-hidden", nextShowUnified);
         }
         wrapper.querySelector(".ais-repaired-body").style.display = nextShowUnified ? "block" : "none";
-        badge.textContent = nextShowUnified
-          ? "Unified Nested Block (click to restore original)"
-          : "Original Fragmented View (click to unify)";
+        badge.textContent = t(nextShowUnified ? "badge_nested_unified" : "badge_nested_original");
       }
     });
 
@@ -506,15 +505,15 @@
         const topNav = document.createElement("div");
         topNav.className = "ais-turn-controls ais-turn-controls-top";
         topNav.innerHTML = `
-          <button type="button" class="ais-turn-jump-btn" data-action="bottom" title="Jump to end of message">↓</button>
-          <button type="button" class="ais-turn-jump-btn" data-action="shorten" title="Shorten / Expand message">⊟</button>
+          <button type="button" class="ais-turn-jump-btn" data-action="bottom" title="${AISPro.escapeHtml(t("turn_jump_end"))}">↓</button>
+          <button type="button" class="ais-turn-jump-btn" data-action="shorten" title="${AISPro.escapeHtml(t("turn_shorten_btn"))}">⊟</button>
         `;
         turn.insertBefore(topNav, turn.firstChild);
 
         const bottomNav = document.createElement("div");
         bottomNav.className = "ais-turn-controls ais-turn-controls-bottom";
         bottomNav.innerHTML = `
-          <button type="button" class="ais-turn-jump-btn" data-action="top" title="Jump to start of message">↑</button>
+          <button type="button" class="ais-turn-jump-btn" data-action="top" title="${AISPro.escapeHtml(t("turn_jump_start"))}">↑</button>
         `;
         turn.appendChild(bottomNav);
       }
@@ -555,7 +554,7 @@
             const container = document.createElement("div");
             container.className = "ais-repaired-md";
             container.innerHTML = `
-              <div class="ais-repaired-md-badge">Auto-Rendered Long Markdown (click for raw)</div>
+              <div class="ais-repaired-md-badge">${AISPro.escapeHtml(t("badge_raw_repaired"))}</div>
               <div class="ais-repaired-body">${html}</div>
             `;
 
@@ -606,7 +605,7 @@
               injectedJumpBtns.add(cb);
               const grp = document.createElement("span");
               grp.className = "ais-code-jump-group";
-              grp.innerHTML = `<button type="button" class="ais-code-jump-btn" data-edge="top" title="Jump to start of block">↑</button><button type="button" class="ais-code-jump-btn" data-edge="bottom" title="Jump to end of block">↓</button>`;
+              grp.innerHTML = `<button type="button" class="ais-code-jump-btn" data-edge="top" title="${AISPro.escapeHtml(t("code_jump_start"))}">↑</button><button type="button" class="ais-code-jump-btn" data-edge="bottom" title="${AISPro.escapeHtml(t("code_jump_end"))}">↓</button>`;
               actionsWrap.insertBefore(grp, actionsWrap.firstChild);
 
               const linesCount = (codeText || "").split(/\r?\n/).length;
@@ -615,7 +614,7 @@
                 if (pre && pre.parentElement) {
                   const nav = document.createElement("div");
                   nav.className = "ais-code-bottom-nav";
-                  nav.innerHTML = `<button type="button" class="ais-code-bottom-btn" data-edge="top">↑ Top of Block</button>`;
+                  nav.innerHTML = `<button type="button" class="ais-code-bottom-btn" data-edge="top">${AISPro.escapeHtml(t("code_top_btn"))}</button>`;
                   pre.parentElement.appendChild(nav);
                 }
               }
@@ -634,8 +633,8 @@
               const btn = document.createElement("button");
               btn.type = "button";
               btn.className = "ais-merge-btn";
-              btn.textContent = "Unify Block";
-              btn.title = "Merge this code block with leaked following Markdown fragments";
+              btn.textContent = t("code_unify_btn");
+              btn.title = t("code_unify_title");
               btn.addEventListener("click", (e) => {
                 e.stopPropagation();
                 mergeBrokenMarkdownBlock(cb);

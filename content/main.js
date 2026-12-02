@@ -28,6 +28,7 @@
       : `${chosenPersian}, "Google Sans", "Inter", system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
 
     docEl.style.setProperty("--ais-font-stack", fontStack);
+    docEl.style.setProperty("--ais-persian-font", chosenPersian || '"Vazirmatn"');
     docEl.style.setProperty("--ais-font-size", (Number(s.fontSize) || 15) + "px");
     docEl.style.setProperty("--ais-line-height", String(Number(s.lineHeight) || 1.85));
 
@@ -239,6 +240,9 @@
         if (changes.turnAutoMode && AISPro.settings.turnAutoMode === "off") {
           AISPro.Performance.expandAllTurns();
         }
+      }
+      if (changes.uiLanguage && AISPro.SettingsUI && AISPro.SettingsUI.refreshIfOpen) {
+        AISPro.SettingsUI.refreshIfOpen();
       }
       fullRefresh();
     });

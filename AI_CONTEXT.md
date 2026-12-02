@@ -7,9 +7,9 @@
 ## 1. Project Overview
 - **Name:** `AiStudioPro` (`NetForgeDev/AiStudioPro`)
 - **Type:** Chrome Extension (**Manifest V3**) targeting `https://aistudio.google.com/*`
-- **Current Version:** `1.3.2`
+- **Current Version:** `1.4.0`
 - **License:** All Rights Reserved — Copyright © 2026 NetForgeDev (no redistribution or store re-uploads without written permission)
-- **UI Language:** All extension UI (popup, in-page modal, buttons, badges, toasts) MUST be in **English** (`dir="ltr"`), matching Google AI Studio's native Material Design (`--mat-sys-*` dark/light variables).
+- **UI Language:** Bilingual (`en` default, switchable to `fa` RTL via `shared/i18n.js`), matching Google AI Studio's native Material Design (`--mat-sys-*` dark/light variables) and rendering Persian UI with `--ais-ui-persian-stack`.
 - **Goal:** Upgrade Google AI Studio with targeted Persian typography, smart Persian-only RTL, long/nested Markdown repair, and aggressive zero-lag performance optimizations without breaking any native AI Studio functionality.
 
 ---
@@ -21,6 +21,7 @@
 | `manifest.json` | MV3 config (`storage`, `fontSettings`, `scripting`; host permissions for `aistudio.google.com` & `api.github.com`). Registers `page-bridge.js` in `world: "MAIN"` at `document_start`, and isolated content scripts at `document_idle`. |
 | `background.js` | Enumerates OS fonts via `chrome.fontSettings.getFontList()`, injects custom uploaded `.woff2`/`.ttf`/`.otf` CSS via `chrome.scripting.insertCSS`, and runs the rate-limit-safe GitHub Releases update checker (12h TTL + `ETag` `If-None-Match` + 403/429 backoff). |
 | `shared/defaults.js` | Single source of truth for default settings (`globalThis.__AIS_DEFAULTS`). |
+| `shared/i18n.js` | Centralized EN/FA dictionary (`t()`, `applyDomTranslations()`) with English fallback and RTL/LTR direction helpers. |
 | `content/page-bridge.js` | Runs in `world: "MAIN"` at `document_start`. Intercepts `fetch` & `XMLHttpRequest` for `countTokens` calls while typing, replaying the last cached `200 OK` response, and opens a temporary allow-window on `Ctrl+Enter`, Run/Send clicks, or `ais-allow-token-count` (after AI finishes streaming). |
 | `content/utils.js` | `window.__AISPro` settings loader/saver, legacy setting migration (`migrateLegacySettings`), `debounce`, `rafThrottle`, HTML escaping, clipboard copy, and toast helper. |
 | `content/bidi.js` | Ratio-based Persian RTL detection (`isPersianDominant`). Applies `dir="rtl"` / `data-ais-dir="rtl"` **strictly to Persian text** while leaving English/LTR untouched (`syncRtlOnly`). Handles `h1.mode-title`, History items, `.cdk-overlay-pane` menus, and native textarea autosize (skipping `.ais-inline-fast-ta`). |

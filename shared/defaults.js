@@ -3,6 +3,7 @@
 
   root.__AIS_DEFAULTS = {
     enabled: true,
+    uiLanguage: "en",
     // Typography
     fontFamily: "Vazirmatn",
     keepLatinDefault: true,

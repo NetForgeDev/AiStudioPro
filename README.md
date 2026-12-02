@@ -10,13 +10,16 @@
       <img src="https://img.shields.io/badge/Download-Latest%20Release-8AB4F8?style=flat-square" alt="Latest Release" />
     </a>
   </p>
+
+  <p><strong>English</strong> · <a href="README.fa.md">فارسی (Persian)</a></p>
 </div>
 
 ---
 
 ## ✨ Key Features
 
-### 🎨 Targeted Persian Typography
+### 🌐 Bilingual UI & Targeted Persian Typography
+* **Bilingual Interface (`EN` / `FA`):** English by default with instant one-click switching to Persian (`RTL`) in both the popup and advanced settings modal, using a crisp Persian UI font stack.
 * **System Font Picker & Custom Upload:** Choose any installed OS font (e.g. `Vazirmatn`, `IRANSans`, `Dana`) or upload `.woff2` / `.ttf` / `.otf` font files directly.
 * **Strictly Scoped:** Applies ONLY to chat messages, prompt composer / inline edit boxes, top chat title, History page, and the floating `RECENT` history menu.
 * **Preserves Code & UI:** Never overrides Markdown code blocks, inline code, Material/Google Symbols icons, or emojis. Optionally keeps `Google Sans / Inter` for Latin text.
@@ -30,12 +33,13 @@
 * **Auto-Render Long Raw Markdown:** Automatically re-renders long responses when AI Studio drops formatting and falls back to raw Markdown syntax.
 * **Nested Markdown Fix (`README.md`):** Balances nested code fences (e.g. ` ```markdown ` containing ` ```bash `) so copyable code blocks stay unified instead of breaking into fragments, with a one-click **Unify Block** button when needed.
 
-### ⚡ Long-Chat Performance & Navigation
-* **Disable Live Token Counting While Typing:** Blocks live `CountTokens` network calls during typing (especially helpful on slow connections) and updates cleanly once after sending and once after the AI finishes replying.
-* **Keystroke Debounce Shield & Detached Fast Input:** Eliminates typing lag in massive chats.
-* **Lightweight Code Streaming & Offscreen Hibernation:** Reduces CSS/paint CPU overhead while streaming long code and optionally hibernates far-offscreen turns with exact height locking.
+### ⚡ Long-Chat Performance, Navigation & Updates
+* **Zero-Lag Inline Chat & Edit Composers:** Seamlessly replaces AI Studio's chat composer and in-chat message edit boxes (`ms-chat-turn textarea`) with event-isolated inputs so typing has zero delay while keeping the native UI intact.
+* **Disable Live Token Counting While Typing:** Blocks live `CountTokens` network calls while typing and updates cleanly once after sending and once after the AI finishes replying.
+* **Lightweight Code Streaming & Offscreen Hibernation:** Reduces CSS/paint CPU overhead while streaming long code and optionally hibernates far-offscreen turns via batched `content-visibility: hidden`.
 * **Auto-Collapse / Auto-Truncate (`Show more`):** Automatically collapses code blocks natively (`expand_less`) or shortens long code blocks & older messages (never shortening the latest AI reply).
-* **Integrated Top Bar & Per-Message Controls:** Cleanly integrated `Pro`, chat `↑ / ↓`, bulk collapse/expand buttons in AI Studio's top bar, plus per-message and per-code-block jump controls.
+* **Integrated Top Bar & Hover Controls:** Cleanly integrated `Pro`, `⚡` Fast Input toggle, chat `↑ / ↓`, bulk collapse/expand, and repair buttons in AI Studio's top bar, plus hover-only border-edge message controls.
+* **Rate-Limit-Safe Update Checker:** Periodically checks GitHub Releases (12-hour cache + `ETag`) with an unobtrusive `Pro ↑` indicator and an `About` tab.
 
 ---
 
@@ -62,7 +66,8 @@ AiStudioPro/
 ├── manifest.json            # Chrome Extension Manifest V3 configuration
 ├── background.js            # System font enumeration & custom font CSS injector
 ├── shared/
-│   └── defaults.js          # Default settings & configuration schema
+│   ├── defaults.js          # Default settings & configuration schema
+│   └── i18n.js              # Centralized EN/FA localization dictionary
 ├── content/
 │   ├── page-bridge.js       # MAIN-world CountTokens shield (fetch/XHR)
 │   ├── utils.js             # Storage sync, migration, helpers & toast

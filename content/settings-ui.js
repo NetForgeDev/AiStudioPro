@@ -2,13 +2,16 @@
   "use strict";
 
   const AISPro = (root.__AISPro = root.__AISPro || {});
+  const t = (k, v) => (root.__AIS_I18N ? root.__AIS_I18N.t(k, v, AISPro.settings.uiLanguage) : k);
+  const getLang = () => (root.__AIS_I18N ? root.__AIS_I18N.getLang(AISPro.settings.uiLanguage) : "en");
+
   const GITHUB_SVG =
     '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.73.083-.73 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12z"/></svg>';
 
   const CURRENT_VERSION =
     (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest
       ? chrome.runtime.getManifest().version
-      : "") || "1.3.2";
+      : "") || "1.4.0";
 
   let headerDockEl = null;
   let modalBackdrop = null;
@@ -19,11 +22,8 @@
   let updateCheckStarted = false;
 
   const normalizeFont = (name) => String(name || "").trim().toLowerCase();
-
-  function getActiveFontLabel(s) {
-    if (s.customFontName) return `Custom: ${s.customFontName}`;
-    return s.fontFamily || "Vazirmatn";
-  }
+  const getActiveFontLabel = (s) =>
+    s.customFontName ? t("font_custom_prefix", { name: s.customFontName }) : s.fontFamily || "Vazirmatn";
 
   function isUpdateAvailable() {
     return Boolean(
@@ -82,35 +82,210 @@
     ];
   }
 
-  function makeToggleRow(id, title, subtitle, checked) {
-    return `
-      <div class="ais-row">
-        <div class="ais-row-label">
-          <strong>${title}</strong>
-          ${subtitle ? `<small>${subtitle}</small>` : ""}
+  // Schema-driven field definitions (eliminates repetitive HTML & binding boilerplate)
+  const TAB_SCHEMAS = {
+    typography: [
+      {
+        titleKey: "card_general_typo",
+        fields: [
+          {
+            type: "select",
+            id: "ais-opt-ui-lang",
+            setting: "uiLanguage",
+            titleKey: "opt_ui_lang",
+            descKey: "opt_ui_lang_desc",
+            options: [
+              { value: "en", labelKey: "lang_en" },
+              { value: "fa", labelKey: "lang_fa" }
+            ]
+          },
+          { type: "toggle", id: "ais-opt-enabled", setting: "enabled", titleKey: "opt_enabled", descKey: "opt_enabled_desc" },
+          { type: "toggle", id: "ais-opt-font-input", setting: "applyFontToInput", titleKey: "opt_font_input", descKey: "opt_font_input_desc" },
+          { type: "toggle", id: "ais-opt-font-ui-text", setting: "applyFontToTitlesAndHistory", defaultVal: true, titleKey: "opt_font_ui_text", descKey: "opt_font_ui_text_desc" },
+          { type: "toggle", id: "ais-opt-keep-latin", setting: "keepLatinDefault", titleKey: "opt_keep_latin", descKey: "opt_keep_latin_desc" }
+        ]
+      }
+    ],
+    bidi: [
+      {
+        titleKey: "card_bidi",
+        fields: [
+          { type: "toggle", id: "ais-opt-bidi", setting: "smartBidi", titleKey: "opt_bidi", descKey: "opt_bidi_desc" },
+          { type: "toggle", id: "ais-opt-bidi-input", setting: "bidiInput", titleKey: "opt_bidi_input", descKey: "opt_bidi_input_desc" },
+          {
+            type: "range",
+            id: "ais-opt-bidithresh",
+            valId: "ais-val-bidithresh",
+            setting: "bidiThreshold",
+            titleKey: "opt_bidi_thresh",
+            descKey: "opt_bidi_thresh_desc",
+            min: 0.1,
+            max: 0.5,
+            step: 0.02,
+            defaultVal: 0.22,
+            format: (v) => `${Math.round(Number(v) * 100)}%`
+          }
+        ]
+      }
+    ],
+    markdown: [
+      {
+        titleKey: "card_md_repair",
+        fields: [
+          { type: "toggle", id: "ais-opt-fix-raw", setting: "fixRawMarkdown", titleKey: "opt_fix_raw", descKey: "opt_fix_raw_desc" },
+          { type: "toggle", id: "ais-opt-fix-nested", setting: "fixNestedMarkdown", titleKey: "opt_fix_nested", descKey: "opt_fix_nested_desc" },
+          { type: "toggle", id: "ais-opt-manual-merge", setting: "showManualMergeBtn", titleKey: "opt_manual_merge", descKey: "opt_manual_merge_desc" }
+        ]
+      },
+      {
+        titleKey: "card_quick_nav",
+        fields: [
+          { type: "toggle", id: "ais-opt-code-jump", setting: "showCodeJumpButtons", defaultVal: true, titleKey: "opt_code_jump", descKey: "opt_code_jump_desc" },
+          { type: "toggle", id: "ais-opt-turn-controls", setting: "showTurnControls", defaultVal: true, titleKey: "opt_turn_controls", descKey: "opt_turn_controls_desc" },
+          { type: "toggle", id: "ais-opt-scroll-btns", setting: "showScrollButtons", defaultVal: true, titleKey: "opt_scroll_btns", descKey: "opt_scroll_btns_desc" }
+        ],
+        footerHtml: () => `<div style="display:flex; justify-content:flex-end; margin-top:4px;"><button type="button" id="ais-btn-repair-now" class="ais-btn ais-btn-primary">${AISPro.escapeHtml(t("btn_repair_now"))}</button></div>`
+      }
+    ],
+    performance: [
+      {
+        titleKey: "card_lag",
+        fields: [
+          { type: "toggle", id: "ais-opt-perf-scroll", setting: "perfScrollIsolation", defaultVal: true, titleKey: "opt_perf_scroll", descKey: "opt_perf_scroll_desc" },
+          { type: "toggle", id: "ais-opt-perf-debounce", setting: "perfDebounceInput", defaultVal: true, titleKey: "opt_perf_debounce", descKey: "opt_perf_debounce_desc" },
+          { type: "toggle", id: "ais-opt-perf-block-tokens", setting: "perfBlockLiveTokenCount", defaultVal: true, titleKey: "opt_perf_block_tokens", descKey: "opt_perf_block_tokens_desc" },
+          { type: "toggle", id: "ais-opt-perf-hibernate", setting: "perfHibernateOffscreen", defaultVal: false, titleKey: "opt_perf_hibernate", descKey: "opt_perf_hibernate_desc" },
+          { type: "toggle", id: "ais-opt-perf-lite-stream", setting: "perfLiteStream", defaultVal: true, titleKey: "opt_perf_lite_stream", descKey: "opt_perf_lite_stream_desc" },
+          { type: "toggle", id: "ais-opt-perf-fastinput", setting: "perfFastInputBox", titleKey: "opt_perf_fastinput", descKey: "opt_perf_fastinput_desc" }
+        ]
+      },
+      {
+        titleKey: "card_auto_fold",
+        fields: [
+          {
+            type: "select",
+            id: "ais-opt-code-mode",
+            setting: "codeAutoMode",
+            defaultVal: "truncate",
+            titleKey: "opt_code_mode",
+            descKey: "opt_code_mode_desc",
+            options: [
+              { value: "off", labelKey: "mode_off" },
+              { value: "collapse", labelKey: "mode_collapse_code" },
+              { value: "truncate", labelKey: "mode_truncate" }
+            ]
+          },
+          { type: "number", id: "ais-opt-code-lines", setting: "codeAutoLines", defaultVal: 45, min: 5, max: 500, titleKey: "opt_code_lines" },
+          {
+            type: "select",
+            id: "ais-opt-turn-mode",
+            setting: "turnAutoMode",
+            defaultVal: "off",
+            titleKey: "opt_turn_mode",
+            descKey: "opt_turn_mode_desc",
+            options: [
+              { value: "off", labelKey: "mode_off" },
+              { value: "collapse", labelKey: "mode_collapse_turn" },
+              { value: "truncate", labelKey: "mode_truncate" }
+            ]
+          }
+        ],
+        footerHtml: (s) => `
+          <div class="ais-row">
+            <div class="ais-row-label"><strong>${AISPro.escapeHtml(t("opt_turn_lines_keep"))}</strong></div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input type="number" id="ais-opt-turn-lines" class="ais-input" style="width:68px;" min="6" max="500" value="${s.turnAutoLines || 24}">
+              <input type="number" id="ais-opt-keeprecent" class="ais-input" style="width:68px;" min="1" max="30" value="${s.perfKeepRecentTurns || 4}">
+            </div>
+          </div>
+        `
+      },
+      {
+        titleKey: "card_bulk",
+        fields: [{ type: "toggle", id: "ais-opt-header-btn", setting: "showHeaderButtons", defaultVal: true, titleKey: "opt_header_btn" }],
+        footerHtml: () => `
+          <div class="ais-bulk-grid">
+            <button type="button" id="ais-btn-collapse-code" class="ais-btn">${AISPro.escapeHtml(t("btn_collapse_code"))}</button>
+            <button type="button" id="ais-btn-expand-code" class="ais-btn">${AISPro.escapeHtml(t("btn_expand_code"))}</button>
+            <button type="button" id="ais-btn-collapse-turns" class="ais-btn">${AISPro.escapeHtml(t("btn_collapse_turns"))}</button>
+            <button type="button" id="ais-btn-expand-turns" class="ais-btn">${AISPro.escapeHtml(t("btn_expand_turns"))}</button>
+          </div>
+        `
+      }
+    ]
+  };
+
+  function renderSchemaField(f, s) {
+    const val = s[f.setting] !== undefined ? s[f.setting] : f.defaultVal;
+    const desc = f.descKey ? `<small>${AISPro.escapeHtml(t(f.descKey))}</small>` : "";
+
+    if (f.type === "toggle") {
+      return `
+        <div class="ais-row">
+          <div class="ais-row-label"><strong>${AISPro.escapeHtml(t(f.titleKey))}</strong>${desc}</div>
+          <label class="ais-switch"><input type="checkbox" id="${f.id}" ${val ? "checked" : ""}><span class="ais-slider"></span></label>
         </div>
-        <label class="ais-switch">
-          <input type="checkbox" id="${id}" ${checked ? "checked" : ""}>
-          <span class="ais-slider"></span>
-        </label>
-      </div>
-    `;
+      `;
+    }
+    if (f.type === "select") {
+      const opts = f.options
+        .map((o) => `<option value="${o.value}" ${val === o.value ? "selected" : ""}>${AISPro.escapeHtml(t(o.labelKey))}</option>`)
+        .join("");
+      return `
+        <div class="ais-row">
+          <div class="ais-row-label"><strong>${AISPro.escapeHtml(t(f.titleKey))}</strong>${desc}</div>
+          <select id="${f.id}" class="ais-select">${opts}</select>
+        </div>
+      `;
+    }
+    if (f.type === "number") {
+      return `
+        <div class="ais-row">
+          <div class="ais-row-label"><strong>${AISPro.escapeHtml(t(f.titleKey))}</strong>${desc}</div>
+          <input type="number" id="${f.id}" class="ais-input" style="width:74px;" min="${f.min}" max="${f.max}" value="${val}">
+        </div>
+      `;
+    }
+    if (f.type === "range") {
+      return `
+        <div class="ais-row">
+          <div class="ais-row-label"><strong>${AISPro.escapeHtml(t(f.titleKey))} <span id="${f.valId}">${f.format(val)}</span></strong>${desc}</div>
+          <input type="range" id="${f.id}" min="${f.min}" max="${f.max}" step="${f.step}" value="${val}">
+        </div>
+      `;
+    }
+    return "";
+  }
+
+  function renderSchemaCards(tab, s) {
+    const cards = TAB_SCHEMAS[tab] || [];
+    return cards
+      .map(
+        (card) => `
+          <div class="ais-card">
+            <div class="ais-card-title">${AISPro.escapeHtml(t(card.titleKey))}</div>
+            ${card.fields.map((f) => renderSchemaField(f, s)).join("")}
+            ${card.footerHtml ? card.footerHtml(s) : ""}
+          </div>
+        `
+      )
+      .join("");
   }
 
   function renderUpdateBannerHtml() {
     if (!isUpdateAvailable()) return "";
     const info = cachedUpdateInfo;
-    const notes = AISPro.escapeHtml(info.releaseNotes || "New improvements and bug fixes available on GitHub.");
+    const notes = AISPro.escapeHtml(info.releaseNotes || t("update_default_notes"));
     const url = AISPro.escapeHtml(info.releaseUrl || "https://github.com/NetForgeDev/AiStudioPro/releases/latest");
     return `
-      <div class="ais-update-banner" dir="ltr">
+      <div class="ais-update-banner">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-          <strong style="font-size:13px; color:#fbbc04;">New Update Available: v${AISPro.escapeHtml(info.latestVersion)} (Current: v${AISPro.escapeHtml(CURRENT_VERSION)})</strong>
-          <button type="button" id="ais-btn-dismiss-update" class="ais-btn" style="padding:3px 9px; font-size:11px;">Ignore</button>
+          <strong style="font-size:13px; color:#fbbc04;">${AISPro.escapeHtml(t("update_banner_title", { latest: info.latestVersion, current: CURRENT_VERSION }))}</strong>
+          <button type="button" id="ais-btn-dismiss-update" class="ais-btn" style="padding:3px 9px; font-size:11px;">${AISPro.escapeHtml(t("btn_ignore"))}</button>
         </div>
-        <pre class="ais-update-notes">${notes}</pre>
+        <pre class="ais-update-notes" dir="ltr">${notes}</pre>
         <div style="display:flex; justify-content:flex-end; gap:8px;">
-          <a href="${url}" target="_blank" rel="noopener noreferrer" class="ais-btn ais-btn-primary" style="text-decoration:none;">Download on GitHub</a>
+          <a href="${url}" target="_blank" rel="noopener noreferrer" class="ais-btn ais-btn-primary" style="text-decoration:none;">${AISPro.escapeHtml(t("btn_download_github"))}</a>
         </div>
       </div>
     `;
@@ -118,173 +293,72 @@
 
   function renderTabContent(tab, s) {
     if (tab === "typography") {
-      return `
+      return (
+        renderSchemaCards("typography", s) +
+        `
         <div class="ais-card">
-          <div class="ais-card-title">General &amp; Persian Typography</div>
-          ${makeToggleRow("ais-opt-enabled", "Enable AiStudioPro", "Master switch for fonts, smart RTL, Markdown repair &amp; speed tools", s.enabled)}
-          ${makeToggleRow("ais-opt-font-input", "Apply Font to Prompt Input", "Applies selected font to prompt composer and edit boxes (never code or icons)", s.applyFontToInput)}
-          ${makeToggleRow("ais-opt-font-ui-text", "Apply Font to Chat Title &amp; History", "Applies font &amp; smart RTL to top title, History page, and RECENT popover", s.applyFontToTitlesAndHistory !== false)}
-          ${makeToggleRow("ais-opt-keep-latin", "Keep Default Font for Latin Text", "English stays Google Sans/Inter while Persian uses your chosen font", s.keepLatinDefault)}
-        </div>
-
-        <div class="ais-card">
-          <div class="ais-card-title" id="ais-font-picker-title">System Font Picker (${AISPro.escapeHtml(getActiveFontLabel(s))})</div>
-          <input type="text" id="ais-font-search" class="ais-input" placeholder="Search installed system fonts (e.g. Vazirmatn, IRANSans, Dana...)">
-          <div id="ais-font-list" class="ais-font-list">Loading system fonts...</div>
+          <div class="ais-card-title" id="ais-font-picker-title">${AISPro.escapeHtml(t("card_font_picker", { font: getActiveFontLabel(s) }))}</div>
+          <input type="text" id="ais-font-search" class="ais-input" placeholder="${AISPro.escapeHtml(t("font_search_ph"))}">
+          <div id="ais-font-list" class="ais-font-list">${AISPro.escapeHtml(t("font_loading"))}</div>
           <div class="ais-row" style="margin-top:4px;">
             <div class="ais-row-label">
-              <strong>Upload Custom Font File (.woff2 / .ttf)</strong>
-              <small>${s.customFontName ? "Active custom font: " + AISPro.escapeHtml(s.customFontName) : "Optional — for fonts not installed on your system"}</small>
+              <strong>${AISPro.escapeHtml(t("opt_upload_font"))}</strong>
+              <small>${s.customFontName ? AISPro.escapeHtml(t("opt_upload_font_active", { name: s.customFontName })) : AISPro.escapeHtml(t("opt_upload_font_desc"))}</small>
             </div>
             <div style="display:flex; gap:6px;">
               <label class="ais-btn" style="cursor:pointer;">
-                Choose File
+                ${AISPro.escapeHtml(t("btn_choose_file"))}
                 <input type="file" id="ais-font-upload" accept=".woff2,.woff,.ttf,.otf" style="display:none;">
               </label>
-              ${s.customFontName ? `<button type="button" id="ais-clear-custom-font" class="ais-btn">Remove</button>` : ""}
+              ${s.customFontName ? `<button type="button" id="ais-clear-custom-font" class="ais-btn">${AISPro.escapeHtml(t("btn_remove"))}</button>` : ""}
             </div>
           </div>
         </div>
 
         <div class="ais-card">
-          <div class="ais-card-title">Size, Line Height &amp; Live Preview</div>
+          <div class="ais-card-title">${AISPro.escapeHtml(t("card_size_preview"))}</div>
           <div class="ais-row">
-            <div class="ais-row-label"><strong>Chat Font Size: <span id="ais-val-fontsize">${s.fontSize}px</span></strong></div>
+            <div class="ais-row-label"><strong>${AISPro.escapeHtml(t("opt_font_size"))} <span id="ais-val-fontsize">${s.fontSize}px</span></strong></div>
             <input type="range" id="ais-opt-fontsize" min="12" max="22" step="1" value="${s.fontSize}">
           </div>
           <div class="ais-row">
-            <div class="ais-row-label"><strong>Line Height: <span id="ais-val-lineheight">${s.lineHeight}</span></strong></div>
+            <div class="ais-row-label"><strong>${AISPro.escapeHtml(t("opt_line_height"))} <span id="ais-val-lineheight">${s.lineHeight}</span></strong></div>
             <input type="range" id="ais-opt-lineheight" min="1.3" max="2.3" step="0.05" value="${s.lineHeight}">
           </div>
           <div id="ais-live-preview" class="ais-preview-box" dir="rtl" style="font-family: var(--ais-font-stack); font-size: ${s.fontSize}px; line-height: ${s.lineHeight};">
-            این یک متن نمونه فارسی است با کلمات انگلیسی مثل <span dir="ltr">Google AI Studio</span> و کد <code>const x = 42;</code> برای بررسی خوانایی فونت شما.
+            ${t("live_preview_fa")}
           </div>
         </div>
-      `;
+      `
+      );
     }
 
-    if (tab === "bidi") {
-      return `
-        <div class="ais-card">
-          <div class="ais-card-title">Smart BiDi (Persian RTL Detection)</div>
-          ${makeToggleRow("ais-opt-bidi", "Auto-Detect Persian &amp; Apply RTL", "Applies RTL only to Persian text; English and other LTR texts remain untouched", s.smartBidi)}
-          ${makeToggleRow("ais-opt-bidi-input", "Auto-Direction While Typing Prompt", "Switches prompt &amp; edit boxes to RTL when typing Persian, untouched for English", s.bidiInput)}
-          <div class="ais-row">
-            <div class="ais-row-label">
-              <strong>Persian Detection Threshold: <span id="ais-val-bidithresh">${Math.round((s.bidiThreshold || 0.22) * 100)}%</span></strong>
-              <small>Minimum percentage of Persian characters needed to treat a block as RTL</small>
-            </div>
-            <input type="range" id="ais-opt-bidithresh" min="0.1" max="0.5" step="0.02" value="${s.bidiThreshold || 0.22}">
-          </div>
-        </div>
-      `;
-    }
-
-    if (tab === "markdown") {
-      return `
-        <div class="ais-card">
-          <div class="ais-card-title">Markdown Repair</div>
-          ${makeToggleRow("ais-opt-fix-raw", "Auto-Render Long Raw Markdown", "Re-renders long AI replies when AI Studio stops parsing and shows raw syntax", s.fixRawMarkdown)}
-          ${makeToggleRow("ais-opt-fix-nested", "Auto-Fix Nested Markdown Blocks (README)", "Prevents copyable markdown blocks from splitting when containing inner ``` fences", s.fixNestedMarkdown)}
-          ${makeToggleRow("ais-opt-manual-merge", 'Show Manual "Unify Block" Button', "Lets you merge split nested markdown fragments in one click", s.showManualMergeBtn)}
-        </div>
-
-        <div class="ais-card">
-          <div class="ais-card-title">Quick Jump Controls</div>
-          ${makeToggleRow("ais-opt-code-jump", "Show Code Block Top / Bottom Buttons", "Adds ↑ / ↓ jump buttons inside every Markdown code block", s.showCodeJumpButtons !== false)}
-          ${makeToggleRow("ais-opt-turn-controls", "Show Per-Message Controls (User &amp; AI)", "Adds hover-only ↑ / ↓ jump and shorten (⊟) controls on every message", s.showTurnControls !== false)}
-          ${makeToggleRow("ais-opt-scroll-btns", "Show Chat Top / Bottom Buttons in Top Bar", "Integrates ↑ / ↓ chat scroll buttons next to the Pro button in the top bar", s.showScrollButtons !== false)}
-          <div style="display:flex; justify-content:flex-end; margin-top:4px;">
-            <button type="button" id="ais-btn-repair-now" class="ais-btn ais-btn-primary">Scan &amp; Repair Page Now</button>
-          </div>
-        </div>
-      `;
-    }
-
-    if (tab === "performance") {
-      return `
-        <div class="ais-card">
-          <div class="ais-card-title">Lag Reduction (Scroll, Streaming &amp; Typing)</div>
-          ${makeToggleRow("ais-opt-perf-scroll", "Scroll &amp; Streaming Layout Isolation", "Isolates turn/code layout calculations to eliminate scroll &amp; streaming stutter", s.perfScrollIsolation !== false)}
-          ${makeToggleRow("ais-opt-perf-debounce", "Prompt Keystroke Debounce Shield", "Prevents Angular UI thrashing on every keystroke while typing", s.perfDebounceInput !== false)}
-          ${makeToggleRow("ais-opt-perf-block-tokens", "Disable Live Token Counting While Typing", "Blocks live CountTokens network calls while typing; updates once after send &amp; reply", s.perfBlockLiveTokenCount !== false)}
-          ${makeToggleRow("ais-opt-perf-hibernate", "Hibernate Offscreen Messages (Save GPU/RAM)", "Unloads layout/paint of messages far offscreen and pre-wakes them as you scroll", Boolean(s.perfHibernateOffscreen))}
-          ${makeToggleRow("ais-opt-perf-lite-stream", "Lightweight Code Streaming (Lower CPU)", "Defers syntax token coloring on the active streaming code block until reply ends", s.perfLiteStream !== false)}
-          ${makeToggleRow("ais-opt-perf-fastinput", "Inline Lag-Free Fast Input (Chat &amp; Edit)", "Replaces chat &amp; edit typing boxes seamlessly with zero-lag input (Ctrl+Enter to send)", s.perfFastInputBox)}
-        </div>
-
-        <div class="ais-card">
-          <div class="ais-card-title">Auto-Collapse / Auto-Truncate (&quot;Show more&quot;)</div>
-          <div class="ais-row">
-            <div class="ais-row-label">
-              <strong>Long Markdown Code Blocks Mode</strong>
-              <small>Collapse natively (expand_less) or shorten with a &quot;Show more&quot; button</small>
-            </div>
-            <select id="ais-opt-code-mode" class="ais-select">
-              <option value="off" ${s.codeAutoMode === "off" ? "selected" : ""}>Off</option>
-              <option value="collapse" ${s.codeAutoMode === "collapse" ? "selected" : ""}>Collapse (expand_less)</option>
-              <option value="truncate" ${s.codeAutoMode === "truncate" ? "selected" : ""}>Shorten (Show more)</option>
-            </select>
-          </div>
-          <div class="ais-row">
-            <div class="ais-row-label"><strong>Code Block Line Threshold</strong></div>
-            <input type="number" id="ais-opt-code-lines" class="ais-input" style="width:74px;" min="5" max="500" value="${s.codeAutoLines || 45}">
-          </div>
-          <div class="ais-row">
-            <div class="ais-row-label">
-              <strong>Long Messages Mode (Older Turns)</strong>
-              <small>Non-code text only; never shortens the latest AI reply</small>
-            </div>
-            <select id="ais-opt-turn-mode" class="ais-select">
-              <option value="off" ${s.turnAutoMode === "off" ? "selected" : ""}>Off</option>
-              <option value="collapse" ${s.turnAutoMode === "collapse" ? "selected" : ""}>Collapse Turn</option>
-              <option value="truncate" ${s.turnAutoMode === "truncate" ? "selected" : ""}>Shorten (Show more)</option>
-            </select>
-          </div>
-          <div class="ais-row">
-            <div class="ais-row-label"><strong>Message Line Threshold / Keep Recent Turns</strong></div>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <input type="number" id="ais-opt-turn-lines" class="ais-input" style="width:68px;" min="6" max="500" value="${s.turnAutoLines || 24}" title="Min lines">
-              <input type="number" id="ais-opt-keeprecent" class="ais-input" style="width:68px;" min="1" max="30" value="${s.perfKeepRecentTurns || 4}" title="Recent turns to keep expanded">
-            </div>
-          </div>
-        </div>
-
-        <div class="ais-card">
-          <div class="ais-card-title">Bulk Actions &amp; Top Bar</div>
-          ${makeToggleRow("ais-opt-header-btn", 'Show "Pro" Button in Top Bar', "", s.showHeaderButtons !== false)}
-          <div class="ais-bulk-grid">
-            <button type="button" id="ais-btn-collapse-code" class="ais-btn">Collapse All Code</button>
-            <button type="button" id="ais-btn-expand-code" class="ais-btn">Expand All Code</button>
-            <button type="button" id="ais-btn-collapse-turns" class="ais-btn">Shorten All Messages</button>
-            <button type="button" id="ais-btn-expand-turns" class="ais-btn">Expand All Messages</button>
-          </div>
-        </div>
-      `;
+    if (TAB_SCHEMAS[tab]) {
+      return renderSchemaCards(tab, s);
     }
 
     const lastChecked =
       cachedUpdateInfo && cachedUpdateInfo.checkedAt
         ? new Date(cachedUpdateInfo.checkedAt).toLocaleString()
-        : "Not checked yet";
+        : t("not_checked_yet");
     const updateStatusText = isUpdateAvailable()
-      ? `Update available: v${cachedUpdateInfo.latestVersion}`
-      : `Up to date (v${CURRENT_VERSION})`;
+      ? t("update_avail_short", { ver: cachedUpdateInfo.latestVersion })
+      : t("up_to_date", { ver: CURRENT_VERSION });
 
     return `
       <div class="ais-card">
-        <div class="ais-card-title">About AiStudioPro</div>
+        <div class="ais-card-title">${AISPro.escapeHtml(t("card_about"))}</div>
         <div class="ais-row">
           <div class="ais-row-label">
             <strong>AiStudioPro v${AISPro.escapeHtml(CURRENT_VERSION)}</strong>
-            <small>${AISPro.escapeHtml(updateStatusText)} • Last checked: ${AISPro.escapeHtml(lastChecked)}</small>
+            <small>${AISPro.escapeHtml(updateStatusText)} • ${AISPro.escapeHtml(t("last_checked", { time: lastChecked }))}</small>
           </div>
-          <button type="button" id="ais-btn-about-check-updates" class="ais-btn ais-btn-primary">Check for Updates</button>
+          <button type="button" id="ais-btn-about-check-updates" class="ais-btn ais-btn-primary">${AISPro.escapeHtml(t("btn_check_updates"))}</button>
         </div>
         <div class="ais-row">
           <div class="ais-row-label">
-            <strong>Author &amp; License</strong>
-            <small>Developed by NetForgeDev • All Rights Reserved</small>
+            <strong>${AISPro.escapeHtml(t("author_license"))}</strong>
+            <small>${AISPro.escapeHtml(t("author_license_desc"))}</small>
           </div>
           <a href="https://github.com/NetForgeDev" target="_blank" rel="noopener noreferrer" class="ais-btn" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
             ${GITHUB_SVG}
@@ -294,25 +368,25 @@
       </div>
 
       <div class="ais-card">
-        <div class="ais-card-title">Key Capabilities</div>
+        <div class="ais-card-title">${AISPro.escapeHtml(t("card_capabilities"))}</div>
         <ul class="ais-about-list">
-          <li>Custom Persian system fonts &amp; file uploads scoped cleanly away from code, emojis, and UI icons.</li>
-          <li>Smart ratio-based Persian RTL detection leaving English and LTR text untouched.</li>
-          <li>Long raw Markdown recovery &amp; nested Markdown code-block fence unification.</li>
-          <li>Zero-lag inline chat &amp; edit composers, live CountTokens shield, and offscreen turn hibernation.</li>
-          <li>Top-bar quick actions, per-message controls, and native-style code collapse / truncation.</li>
+          <li>${AISPro.escapeHtml(t("cap_1"))}</li>
+          <li>${AISPro.escapeHtml(t("cap_2"))}</li>
+          <li>${AISPro.escapeHtml(t("cap_3"))}</li>
+          <li>${AISPro.escapeHtml(t("cap_4"))}</li>
+          <li>${AISPro.escapeHtml(t("cap_5"))}</li>
         </ul>
       </div>
 
       <div class="ais-card">
-        <div class="ais-card-title">Links &amp; Maintenance</div>
+        <div class="ais-card-title">${AISPro.escapeHtml(t("card_links"))}</div>
         <div class="ais-row" style="flex-wrap:wrap;">
           <div class="ais-about-links">
-            <a href="https://github.com/NetForgeDev/AiStudioPro" target="_blank" rel="noopener noreferrer" class="ais-btn">GitHub Repository</a>
-            <a href="https://github.com/NetForgeDev/AiStudioPro/releases" target="_blank" rel="noopener noreferrer" class="ais-btn">Releases</a>
-            <a href="https://github.com/NetForgeDev/AiStudioPro/issues" target="_blank" rel="noopener noreferrer" class="ais-btn">Report a Bug</a>
+            <a href="https://github.com/NetForgeDev/AiStudioPro" target="_blank" rel="noopener noreferrer" class="ais-btn">${AISPro.escapeHtml(t("link_repo"))}</a>
+            <a href="https://github.com/NetForgeDev/AiStudioPro/releases" target="_blank" rel="noopener noreferrer" class="ais-btn">${AISPro.escapeHtml(t("link_releases"))}</a>
+            <a href="https://github.com/NetForgeDev/AiStudioPro/issues" target="_blank" rel="noopener noreferrer" class="ais-btn">${AISPro.escapeHtml(t("link_bug"))}</a>
           </div>
-          <button type="button" id="ais-btn-reset" class="ais-btn">Reset Defaults</button>
+          <button type="button" id="ais-btn-reset" class="ais-btn">${AISPro.escapeHtml(t("btn_reset"))}</button>
         </div>
       </div>
     `;
@@ -325,7 +399,6 @@
     const fonts = await fetchSystemFonts();
     const q = normalizeFont(filterText);
     const currentNorm = normalizeFont(AISPro.settings.customFontName ? "" : AISPro.settings.fontFamily || "");
-
     const isMatch = (f) =>
       currentNorm && (normalizeFont(f.fontId) === currentNorm || normalizeFont(f.displayName) === currentNorm);
 
@@ -334,17 +407,14 @@
       : fonts;
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div style="padding:12px; text-align:center; color:#9aa0a6; font-size:12px;">No matching fonts found.</div>`;
+      listEl.innerHTML = `<div style="padding:12px; text-align:center; color:#9aa0a6; font-size:12px;">${AISPro.escapeHtml(t("font_none"))}</div>`;
       return;
     }
 
-    // Always pin the currently selected system font at the very top so it is never truncated out
     let ordered = filtered;
     if (!q && currentNorm) {
       const selectedItem = fonts.find(isMatch);
-      if (selectedItem) {
-        ordered = [selectedItem, ...filtered.filter((f) => f !== selectedItem)];
-      }
+      if (selectedItem) ordered = [selectedItem, ...filtered.filter((f) => f !== selectedItem)];
     }
 
     listEl.innerHTML = ordered
@@ -352,13 +422,13 @@
       .map((f) => {
         const selected = isMatch(f);
         const badge = selected
-          ? `<span style="font-size:10px; color:#34a853; font-weight:600;">Active</span>`
+          ? `<span style="font-size:10px; color:#34a853; font-weight:600;">${AISPro.escapeHtml(t("font_active_badge"))}</span>`
           : f.isPersianLikely
-            ? `<span style="font-size:10px; color:#8ab4f8;">Persian</span>`
+            ? `<span style="font-size:10px; color:#8ab4f8;">${AISPro.escapeHtml(t("font_persian_badge"))}</span>`
             : "";
         return `
           <div class="ais-font-item ${selected ? "selected" : ""}" data-font="${AISPro.escapeHtml(f.fontId)}">
-            <span style="font-family: '${AISPro.escapeHtml(f.fontId)}', sans-serif;">${AISPro.escapeHtml(f.displayName)} — نمونه فارسی</span>
+            <span style="font-family: '${AISPro.escapeHtml(f.fontId)}', sans-serif;">${AISPro.escapeHtml(f.displayName)} — ${AISPro.escapeHtml(t("font_sample_suffix"))}</span>
             ${badge}
           </div>
         `;
@@ -367,7 +437,7 @@
   }
 
   async function runManualUpdateCheck(btn) {
-    if (btn) btn.textContent = "Checking...";
+    if (btn) btn.textContent = t("btn_checking");
     try {
       const res = await chrome.runtime.sendMessage({ type: "CHECK_FOR_UPDATES" });
       if (res && res.info) {
@@ -376,32 +446,46 @@
         await chrome.storage.local.set({ aisIgnoredUpdateVersion: "" });
         syncHeaderDock();
         renderModalBody();
-        if (res.throttled) {
-          AISPro.showToast("Checked recently — showing cached status.");
-        } else if (res.info.hasUpdate) {
-          AISPro.showToast(`Update available: v${res.info.latestVersion}`);
-        } else {
-          AISPro.showToast(`You are up to date (v${CURRENT_VERSION}).`);
-        }
+        if (res.throttled) AISPro.showToast(t("toast_update_throttled"));
+        else if (res.info.hasUpdate) AISPro.showToast(t("toast_update_avail", { ver: res.info.latestVersion }));
+        else AISPro.showToast(t("toast_up_to_date", { ver: CURRENT_VERSION }));
       } else {
-        AISPro.showToast("Could not reach GitHub right now.");
+        AISPro.showToast(t("toast_update_unreachable"));
       }
     } catch (_) {
-      AISPro.showToast("Update check failed.");
+      AISPro.showToast(t("toast_update_failed"));
+    }
+  }
+
+  function bindSchemaEvents(tab) {
+    const cards = TAB_SCHEMAS[tab] || [];
+    for (const card of cards) {
+      for (const f of card.fields) {
+        const el = document.getElementById(f.id);
+        if (!el) continue;
+        if (f.type === "toggle") {
+          el.addEventListener("change", () => AISPro.saveSettings({ [f.setting]: el.checked }));
+        } else if (f.type === "select") {
+          el.addEventListener("change", () => AISPro.saveSettings({ [f.setting]: el.value }));
+        } else if (f.type === "number") {
+          el.addEventListener("change", () => {
+            AISPro.saveSettings({ [f.setting]: Math.max(f.min, Number(el.value) || f.defaultVal) });
+          });
+        } else if (f.type === "range") {
+          el.addEventListener("input", () => {
+            const label = document.getElementById(f.valId);
+            if (label) label.textContent = f.format(el.value);
+            AISPro.saveSettings({ [f.setting]: Number(el.value) });
+          });
+        }
+      }
     }
   }
 
   function bindTabEvents(tab) {
-    const bindCheck = (id, key) => {
-      document.getElementById(id)?.addEventListener("change", (e) => AISPro.saveSettings({ [key]: e.target.checked }));
-    };
+    bindSchemaEvents(tab);
 
     if (tab === "typography") {
-      bindCheck("ais-opt-enabled", "enabled");
-      bindCheck("ais-opt-font-input", "applyFontToInput");
-      bindCheck("ais-opt-font-ui-text", "applyFontToTitlesAndHistory");
-      bindCheck("ais-opt-keep-latin", "keepLatinDefault");
-
       const searchEl = document.getElementById("ais-font-search");
       searchEl?.addEventListener("input", AISPro.debounce(() => populateFontList(searchEl.value), 120));
 
@@ -412,9 +496,9 @@
         await AISPro.saveSettings({ fontFamily: fontId, customFontName: "", customFontDataUrl: "" });
         chrome.runtime.sendMessage({ type: "INJECT_CUSTOM_FONT", fontName: "", dataUrl: "" }).catch(() => {});
         const titleEl = document.getElementById("ais-font-picker-title");
-        if (titleEl) titleEl.textContent = `System Font Picker (${fontId})`;
+        if (titleEl) titleEl.textContent = t("card_font_picker", { font: fontId });
         populateFontList(searchEl ? searchEl.value : "");
-        AISPro.showToast(`Font set to ${fontId}.`);
+        AISPro.showToast(t("toast_font_set", { font: fontId }));
       });
 
       const uploadEl = document.getElementById("ais-font-upload");
@@ -422,7 +506,7 @@
         const file = uploadEl.files && uploadEl.files[0];
         if (!file) return;
         if (file.size > 3 * 1024 * 1024) {
-          AISPro.showToast("Font file size must be under 3 MB.");
+          AISPro.showToast(t("toast_font_size_err"));
           return;
         }
         const reader = new FileReader();
@@ -432,7 +516,7 @@
           await AISPro.saveSettings({ customFontName: fontName, customFontDataUrl: dataUrl });
           await chrome.runtime.sendMessage({ type: "INJECT_CUSTOM_FONT", fontName, dataUrl }).catch(() => {});
           renderModalBody();
-          AISPro.showToast("Custom font loaded successfully.");
+          AISPro.showToast(t("toast_font_loaded"));
         };
         reader.readAsDataURL(file);
       });
@@ -462,67 +546,34 @@
       });
 
       populateFontList("");
-    } else if (tab === "bidi") {
-      bindCheck("ais-opt-bidi", "smartBidi");
-      bindCheck("ais-opt-bidi-input", "bidiInput");
-      document.getElementById("ais-opt-bidithresh")?.addEventListener("input", (e) => {
-        const val = Number(e.target.value);
-        const label = document.getElementById("ais-val-bidithresh");
-        if (label) label.textContent = Math.round(val * 100) + "%";
-        AISPro.saveSettings({ bidiThreshold: val });
-      });
     } else if (tab === "markdown") {
-      bindCheck("ais-opt-fix-raw", "fixRawMarkdown");
-      bindCheck("ais-opt-fix-nested", "fixNestedMarkdown");
-      bindCheck("ais-opt-manual-merge", "showManualMergeBtn");
-      bindCheck("ais-opt-code-jump", "showCodeJumpButtons");
-      bindCheck("ais-opt-turn-controls", "showTurnControls");
-      bindCheck("ais-opt-scroll-btns", "showScrollButtons");
       document.getElementById("ais-btn-repair-now")?.addEventListener("click", () => {
         AISPro.Markdown?.processRoot(document);
         AISPro.Bidi?.processRoot(document);
-        AISPro.showToast("Page scanned and repaired.");
+        AISPro.showToast(t("toast_repaired"));
       });
     } else if (tab === "performance") {
-      bindCheck("ais-opt-perf-scroll", "perfScrollIsolation");
-      bindCheck("ais-opt-perf-debounce", "perfDebounceInput");
-      bindCheck("ais-opt-perf-block-tokens", "perfBlockLiveTokenCount");
-      bindCheck("ais-opt-perf-hibernate", "perfHibernateOffscreen");
-      bindCheck("ais-opt-perf-lite-stream", "perfLiteStream");
-      bindCheck("ais-opt-perf-fastinput", "perfFastInputBox");
-      bindCheck("ais-opt-header-btn", "showHeaderButtons");
-
-      document.getElementById("ais-opt-code-mode")?.addEventListener("change", (e) => {
-        AISPro.saveSettings({ codeAutoMode: e.target.value });
-      });
-      document.getElementById("ais-opt-code-lines")?.addEventListener("change", (e) => {
-        AISPro.saveSettings({ codeAutoLines: Math.max(5, Number(e.target.value) || 45) });
-      });
-      document.getElementById("ais-opt-turn-mode")?.addEventListener("change", (e) => {
-        AISPro.saveSettings({ turnAutoMode: e.target.value });
-      });
       document.getElementById("ais-opt-turn-lines")?.addEventListener("change", (e) => {
         AISPro.saveSettings({ turnAutoLines: Math.max(6, Number(e.target.value) || 24) });
       });
       document.getElementById("ais-opt-keeprecent")?.addEventListener("change", (e) => {
         AISPro.saveSettings({ perfKeepRecentTurns: Math.max(1, Number(e.target.value) || 4) });
       });
-
       document.getElementById("ais-btn-collapse-code")?.addEventListener("click", () => {
         AISPro.Performance?.collapseAllCode();
-        AISPro.showToast("All code blocks collapsed.");
+        AISPro.showToast(t("toast_code_collapsed"));
       });
       document.getElementById("ais-btn-expand-code")?.addEventListener("click", () => {
         AISPro.Performance?.expandAllCode();
-        AISPro.showToast("All code blocks expanded.");
+        AISPro.showToast(t("toast_code_expanded"));
       });
       document.getElementById("ais-btn-collapse-turns")?.addEventListener("click", () => {
         AISPro.Performance?.collapseAllTurns();
-        AISPro.showToast("All messages shortened.");
+        AISPro.showToast(t("toast_turns_shortened"));
       });
       document.getElementById("ais-btn-expand-turns")?.addEventListener("click", () => {
         AISPro.Performance?.expandAllTurns();
-        AISPro.showToast("All messages expanded.");
+        AISPro.showToast(t("toast_turns_expanded"));
       });
     } else if (tab === "about") {
       document.getElementById("ais-btn-about-check-updates")?.addEventListener("click", (e) => {
@@ -531,9 +582,46 @@
       document.getElementById("ais-btn-reset")?.addEventListener("click", async () => {
         await AISPro.resetSettings();
         renderModalBody();
-        AISPro.showToast("Settings reset to defaults.");
+        AISPro.showToast(t("toast_reset"));
       });
     }
+  }
+
+  function renderModalChrome() {
+    if (!modalBackdrop) return;
+    const lang = getLang();
+    modalBackdrop.setAttribute("dir", lang === "fa" ? "rtl" : "ltr");
+    const verLabel = isUpdateAvailable()
+      ? t("version_update_tag", { ver: CURRENT_VERSION })
+      : `v${CURRENT_VERSION}`;
+
+    modalBackdrop.innerHTML = `
+      <div class="ais-modal" role="dialog" aria-label="${AISPro.escapeHtml(t("app_name"))}">
+        <div class="ais-modal-header">
+          <div class="ais-modal-title">
+            <span>${AISPro.escapeHtml(t("app_name"))}</span>
+            <span class="ais-version-pill ${isUpdateAvailable() ? "has-update" : ""}">v${AISPro.escapeHtml(CURRENT_VERSION)}${isUpdateAvailable() ? " • !" : ""}</span>
+            <span class="ais-modal-badge">${AISPro.escapeHtml(t("app_tagline"))}</span>
+          </div>
+          <div class="ais-modal-header-actions">
+            <button type="button" id="ais-modal-lang-toggle" class="ais-lang-pill" title="${AISPro.escapeHtml(t("lang_toggle_title"))}">${lang === "fa" ? "EN" : "FA"}</button>
+            <a class="ais-modal-icon-link" href="https://github.com/NetForgeDev" target="_blank" rel="noopener noreferrer" title="${AISPro.escapeHtml(t("github_profile"))}" aria-label="${AISPro.escapeHtml(t("github_profile"))}">${GITHUB_SVG}</a>
+            <button type="button" class="ais-modal-close" title="${AISPro.escapeHtml(t("close"))}">✕</button>
+          </div>
+        </div>
+        <div class="ais-modal-body">
+          <nav class="ais-modal-nav">
+            <button type="button" class="ais-nav-item ${activeTab === "typography" ? "active" : ""}" data-tab="typography">${AISPro.escapeHtml(t("tab_typography"))}</button>
+            <button type="button" class="ais-nav-item ${activeTab === "bidi" ? "active" : ""}" data-tab="bidi">${AISPro.escapeHtml(t("tab_bidi"))}</button>
+            <button type="button" class="ais-nav-item ${activeTab === "markdown" ? "active" : ""}" data-tab="markdown">${AISPro.escapeHtml(t("tab_markdown"))}</button>
+            <button type="button" class="ais-nav-item ${activeTab === "performance" ? "active" : ""}" data-tab="performance">${AISPro.escapeHtml(t("tab_performance"))}</button>
+            <button type="button" class="ais-nav-item ${activeTab === "about" ? "active" : ""}" data-tab="about">${AISPro.escapeHtml(t("tab_about"))}</button>
+          </nav>
+          <div class="ais-modal-content"></div>
+        </div>
+      </div>
+    `;
+    modalBackdrop.querySelector(".ais-version-pill").textContent = verLabel;
   }
 
   function renderModalBody() {
@@ -655,32 +743,30 @@
     else if (cmd === "toggle-fast-input") {
       const nextVal = !AISPro.settings.perfFastInputBox;
       AISPro.saveSettings({ perfFastInputBox: nextVal }).then(() => {
-        AISPro.showToast(nextVal ? "Fast Input: ON (Zero-Lag)" : "Fast Input: OFF (Native)");
+        AISPro.showToast(t(nextVal ? "toast_fast_on" : "toast_fast_off"));
       });
     } else if (cmd === "collapse-code") {
       AISPro.Performance?.collapseAllCode();
-      AISPro.showToast("All code blocks collapsed.");
+      AISPro.showToast(t("toast_code_collapsed"));
     } else if (cmd === "expand-code") {
       AISPro.Performance?.expandAllCode();
-      AISPro.showToast("All code blocks expanded.");
+      AISPro.showToast(t("toast_code_expanded"));
     } else if (cmd === "collapse-turns") {
       AISPro.Performance?.collapseAllTurns();
-      AISPro.showToast("All messages shortened.");
+      AISPro.showToast(t("toast_turns_shortened"));
     } else if (cmd === "expand-turns") {
       AISPro.Performance?.expandAllTurns();
-      AISPro.showToast("All messages expanded.");
+      AISPro.showToast(t("toast_turns_expanded"));
     } else if (cmd === "repair") {
       AISPro.Markdown?.processRoot(document);
       AISPro.Bidi?.processRoot(document);
-      AISPro.showToast("Page scanned and repaired.");
+      AISPro.showToast(t("toast_repaired"));
     }
   }
 
   function syncHeaderDock() {
     initUpdateState();
-    if (headerDockEl && !headerDockEl.isConnected) {
-      headerDockEl = null;
-    }
+    if (headerDockEl && !headerDockEl.isConnected) headerDockEl = null;
 
     const s = AISPro.settings;
     const hasChat = document.querySelector("ms-chat-turn") !== null;
@@ -698,46 +784,47 @@
 
     const isFastOn = Boolean(s.perfFastInputBox);
     const hasUpd = isUpdateAvailable();
-    const sig = `${showPro}:${showScroll}:${showQuickActions}:${isFastOn}:${hasUpd}`;
+    const lang = getLang();
+    const sig = `${showPro}:${showScroll}:${showQuickActions}:${isFastOn}:${hasUpd}:${lang}`;
 
     const renderHtml = (el) => {
       if (el.getAttribute("data-sig") === sig) return;
       el.setAttribute("data-sig", sig);
       const proTitle = hasUpd
-        ? `AiStudioPro v${CURRENT_VERSION} — Update v${cachedUpdateInfo.latestVersion} available!`
-        : `AiStudioPro v${CURRENT_VERSION} Settings`;
+        ? t("pro_update_title", { ver: CURRENT_VERSION, latest: cachedUpdateInfo.latestVersion })
+        : t("pro_settings_title", { ver: CURRENT_VERSION });
       el.innerHTML = `
-        ${showPro ? `<button type="button" class="ais-header-pro-btn ${hasUpd ? "has-update" : ""}" title="${AISPro.escapeHtml(proTitle)}" aria-label="${AISPro.escapeHtml(proTitle)}"><span class="ais-fab-dot ${hasUpd ? "is-update" : ""}"></span><span>Pro${hasUpd ? " ↑" : ""}</span></button>` : ""}
+        ${showPro ? `<button type="button" class="ais-header-pro-btn ${hasUpd ? "has-update" : ""}" title="${AISPro.escapeHtml(proTitle)}" aria-label="${AISPro.escapeHtml(proTitle)}"><span class="ais-fab-dot ${hasUpd ? "is-update" : ""}"></span><span>${AISPro.escapeHtml(t("pro_label"))}${hasUpd ? " ↑" : ""}</span></button>` : ""}
         ${showPro && (showScroll || showQuickActions) ? `<span class="ais-header-divider"></span>` : ""}
         ${showScroll ? `
-          <button type="button" class="ais-header-scroll-btn" data-cmd="scroll-top" title="Scroll to Top of Chat" aria-label="Scroll to Top of Chat">
+          <button type="button" class="ais-header-scroll-btn" data-cmd="scroll-top" title="${AISPro.escapeHtml(t("top_scroll_top"))}" aria-label="${AISPro.escapeHtml(t("top_scroll_top"))}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
           </button>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="scroll-bottom" title="Scroll to Bottom of Chat" aria-label="Scroll to Bottom of Chat">
+          <button type="button" class="ais-header-scroll-btn" data-cmd="scroll-bottom" title="${AISPro.escapeHtml(t("top_scroll_bottom"))}" aria-label="${AISPro.escapeHtml(t("top_scroll_bottom"))}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
         ` : ""}
         ${showScroll && showQuickActions ? `<span class="ais-header-divider"></span>` : ""}
         ${showQuickActions ? `
-          <button type="button" class="ais-header-scroll-btn ${isFastOn ? "active" : ""}" data-cmd="toggle-fast-input" title="Toggle Zero-Lag Fast Input" aria-label="Toggle Zero-Lag Fast Input">
+          <button type="button" class="ais-header-scroll-btn ${isFastOn ? "active" : ""}" data-cmd="toggle-fast-input" title="${AISPro.escapeHtml(t("top_toggle_fast"))}" aria-label="${AISPro.escapeHtml(t("top_toggle_fast"))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
           </button>
           <span class="ais-header-divider"></span>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="collapse-code" title="Collapse All Code Blocks" aria-label="Collapse All Code Blocks">
+          <button type="button" class="ais-header-scroll-btn" data-cmd="collapse-code" title="${AISPro.escapeHtml(t("top_collapse_code"))}" aria-label="${AISPro.escapeHtml(t("top_collapse_code"))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
           </button>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="expand-code" title="Expand All Code Blocks" aria-label="Expand All Code Blocks">
+          <button type="button" class="ais-header-scroll-btn" data-cmd="expand-code" title="${AISPro.escapeHtml(t("top_expand_code"))}" aria-label="${AISPro.escapeHtml(t("top_expand_code"))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
           </button>
           <span class="ais-header-divider"></span>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="collapse-turns" title="Shorten All Messages" aria-label="Shorten All Messages">
+          <button type="button" class="ais-header-scroll-btn" data-cmd="collapse-turns" title="${AISPro.escapeHtml(t("top_collapse_turns"))}" aria-label="${AISPro.escapeHtml(t("top_collapse_turns"))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="14" y2="12"></line><line x1="4" y1="18" x2="10" y2="18"></line></svg>
           </button>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="expand-turns" title="Expand All Messages" aria-label="Expand All Messages">
+          <button type="button" class="ais-header-scroll-btn" data-cmd="expand-turns" title="${AISPro.escapeHtml(t("top_expand_turns"))}" aria-label="${AISPro.escapeHtml(t("top_expand_turns"))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
           </button>
           <span class="ais-header-divider"></span>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="repair" title="Scan &amp; Repair Markdown" aria-label="Scan &amp; Repair Markdown">
+          <button type="button" class="ais-header-scroll-btn" data-cmd="repair" title="${AISPro.escapeHtml(t("top_repair"))}" aria-label="${AISPro.escapeHtml(t("top_repair"))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
           </button>
         ` : ""}
@@ -772,39 +859,26 @@
     syncScrollDock: syncHeaderDock,
     syncFloatingTrigger: syncHeaderDock,
 
+    refreshIfOpen() {
+      if (!modalBackdrop || !modalBackdrop.isConnected) return;
+      renderModalChrome();
+      renderModalBody();
+    },
+
     open() {
       if (modalBackdrop && modalBackdrop.isConnected) return;
       modalBackdrop = document.createElement("div");
       modalBackdrop.className = "ais-modal-backdrop";
-      modalBackdrop.innerHTML = `
-        <div class="ais-modal" role="dialog" aria-label="AiStudioPro Settings">
-          <div class="ais-modal-header">
-            <div class="ais-modal-title">
-              <span>AiStudioPro</span>
-              <span class="ais-version-pill ${isUpdateAvailable() ? "has-update" : ""}" title="Extension Version">v${AISPro.escapeHtml(CURRENT_VERSION)}${isUpdateAvailable() ? " • Update" : ""}</span>
-              <span class="ais-modal-badge">Persian Fonts, Markdown &amp; Speed</span>
-            </div>
-            <div class="ais-modal-header-actions">
-              <a class="ais-modal-icon-link" href="https://github.com/NetForgeDev" target="_blank" rel="noopener noreferrer" title="GitHub — NetForgeDev" aria-label="GitHub Profile">${GITHUB_SVG}</a>
-              <button type="button" class="ais-modal-close" title="Close">✕</button>
-            </div>
-          </div>
-          <div class="ais-modal-body">
-            <nav class="ais-modal-nav">
-              <button type="button" class="ais-nav-item ${activeTab === "typography" ? "active" : ""}" data-tab="typography">Typography &amp; Font</button>
-              <button type="button" class="ais-nav-item ${activeTab === "bidi" ? "active" : ""}" data-tab="bidi">Smart BiDi / RTL</button>
-              <button type="button" class="ais-nav-item ${activeTab === "markdown" ? "active" : ""}" data-tab="markdown">Markdown &amp; Nav</button>
-              <button type="button" class="ais-nav-item ${activeTab === "performance" ? "active" : ""}" data-tab="performance">Speed &amp; Collapse</button>
-              <button type="button" class="ais-nav-item ${activeTab === "about" ? "active" : ""}" data-tab="about">About</button>
-            </nav>
-            <div class="ais-modal-content"></div>
-          </div>
-        </div>
-      `;
+      renderModalChrome();
 
       modalBackdrop.addEventListener("click", (e) => {
         if (e.target === modalBackdrop || e.target.closest(".ais-modal-close")) {
           AISPro.SettingsUI.close();
+          return;
+        }
+        if (e.target.closest("#ais-modal-lang-toggle")) {
+          const nextLang = getLang() === "fa" ? "en" : "fa";
+          AISPro.saveSettings({ uiLanguage: nextLang });
           return;
         }
         const navBtn = e.target.closest(".ais-nav-item");
