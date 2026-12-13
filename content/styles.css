@@ -97,6 +97,11 @@ body.ais-pro-enabled .ais-repaired-md pre {
   text-align: left !important;
 }
 
+/* Protect native Material / Google Symbols icons across the UI */
+body.ais-pro-enabled :is(.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .google-symbols) {
+  font-family: "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "Material Symbols Sharp" !important;
+}
+
 /* =========================================================
    2. SMART PERSIAN RTL ONLY (ENGLISH / LTR UNTOUCHED)
    ========================================================= */
@@ -138,6 +143,12 @@ body.ais-pro-enabled .ais-repaired-md :not(pre) > code {
    ========================================================= */
 .ais-raw-hidden {
   display: none !important;
+}
+
+.ais-no-anim,
+.ais-no-anim * {
+  transition: none !important;
+  animation: none !important;
 }
 
 .ais-repaired-md {
@@ -308,6 +319,7 @@ body.ais-pro-enabled .ais-repaired-md :not(pre) > code {
 .ais-code-jump-group {
   display: inline-flex;
   align-items: center;
+  direction: ltr !important;
   gap: 3px;
   margin-inline-end: 6px;
   vertical-align: middle;
@@ -391,9 +403,15 @@ body.ais-pro-enabled ms-chat-turn {
   transition: opacity 0.16s ease, border-color 0.16s ease;
 }
 
-.ais-turn-controls-bottom {
-  bottom: -9px;
+.ais-turn-controls-top {
+  top: -11px;
   right: 16px;
+}
+
+.ais-turn-controls-bottom {
+  bottom: -11px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 ms-chat-turn:hover .ais-turn-controls,
@@ -458,6 +476,10 @@ ms-chat-turn.ais-turn-hibernated {
   contain: strict !important;
   content-visibility: hidden !important;
   overflow: hidden !important;
+}
+
+ms-chat-turn.ais-turn-hibernated {
+  overflow-anchor: none !important;
 }
 
 /* Lightweight code streaming: skip per-token color repaints while actively streaming */

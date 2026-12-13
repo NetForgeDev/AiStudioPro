@@ -219,6 +219,35 @@
     return sections.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
   }
 
+  function findChatScrollerFor(el) {
+    let p = el ? el.parentElement : null;
+    while (p && p !== document.body && p !== document.documentElement) {
+      const cs = getComputedStyle(p);
+      if (
+        (cs.overflowY === "auto" || cs.overflowY === "scroll" || cs.overflowY === "overlay") &&
+        p.scrollHeight > p.clientHeight + 20
+      ) {
+        return p;
+      }
+      p = p.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+
+  function scrollTargetToEdge(targetEl, edge) {
+    if (!targetEl) return;
+    const scroller = findChatScrollerFor(targetEl);
+    const isDoc = scroller === document.documentElement || scroller === document.body;
+    const elRect = targetEl.getBoundingClientRect();
+    const viewTop = isDoc ? 0 : scroller.getBoundingClientRect().top;
+    const viewHeight = isDoc ? window.innerHeight : scroller.clientHeight;
+    const topPos =
+      edge === "top"
+        ? scroller.scrollTop + (elRect.top - viewTop) - 12
+        : scroller.scrollTop + (elRect.bottom - viewTop) - viewHeight + 16;
+    scroller.scrollTo({ top: Math.max(0, topPos), behavior: "smooth" });
+  }
+
   function ensureJumpListener() {
     if (jumpListenerBound) return;
     jumpListenerBound = true;
@@ -229,8 +258,9 @@
       (e) => {
         const turn = e.target && e.target.closest ? e.target.closest("ms-chat-turn") : null;
         if (!turn || turn === lastHoveredTurn) return;
-        if (turn.querySelector(".ais-native-copy-btn") || injectTurnCopyButton(turn)) {
-          lastHoveredTurn = turn;
+        lastHoveredTurn = turn;
+        if (AISPro.settings.enabled && AISPro.settings.showTurnControls !== false) {
+          mountHoverTurnControls(turn);
         }
       },
       { passive: true }
@@ -299,10 +329,7 @@
           if (action === "shorten") {
             if (AISPro.Performance) AISPro.Performance.toggleTurnShorten(turn);
           } else {
-            turn.scrollIntoView({
-              behavior: "smooth",
-              block: action === "bottom" ? "end" : "start"
-            });
+            scrollTargetToEdge(turn, action === "bottom" ? "bottom" : "top");
           }
           return;
         }
@@ -315,13 +342,10 @@
         if (!block) return;
         const edge = btn.getAttribute("data-edge") === "bottom" ? "bottom" : "top";
         const pre = block.querySelector("pre");
-        if (edge === "top") {
-          if (pre) pre.scrollTo({ top: 0, behavior: "smooth" });
-          block.scrollIntoView({ behavior: "smooth", block: "start" });
-        } else {
-          if (pre) pre.scrollTo({ top: pre.scrollHeight, behavior: "smooth" });
-          block.scrollIntoView({ behavior: "smooth", block: "end" });
+        if (pre && pre.scrollHeight > pre.clientHeight + 4) {
+          pre.scrollTop = edge === "top" ? 0 : pre.scrollHeight;
         }
+        scrollTargetToEdge(block, edge);
       },
       true
     );
@@ -767,12 +791,9 @@
     return false;
   }
 
-  function injectTurnCopyButton(turn) {
-    if (!turn) return false;
-    if (turn.querySelector(".ais-native-copy-btn")) return true;
+  function findNativeTurnMenuHost(turn) {
     const buttons = turn.querySelectorAll("button");
     let moreBtn = null;
-    let fallbackMore = null;
     for (let i = 0; i < buttons.length; i++) {
       const b = buttons[i];
       if (b.closest(".ais-turn-controls, .ais-turn-showmore-bar, ms-code-block, .ais-code-wrapper")) continue;
@@ -781,15 +802,9 @@
         moreBtn = b;
         break;
       }
-      const aria = (b.getAttribute("aria-label") || "").toLowerCase();
-      if (!fallbackMore && (aria.includes("more options") || aria.includes("turn options"))) {
-        fallbackMore = b;
-      }
     }
-    moreBtn = moreBtn || fallbackMore;
-    if (!moreBtn || !moreBtn.parentElement) return false;
+    if (!moreBtn || !moreBtn.parentElement) return null;
 
-    // Walk up only inside the floating options pill; never climb into the turn header or body
     let anchor = moreBtn;
     let host = null;
     let depth = 0;
@@ -806,7 +821,19 @@
       anchor = p;
       depth++;
     }
-    if (!host) return false;
+    return host ? { host, anchor } : null;
+  }
+
+  function mountHoverTurnControls(turn) {
+    if (!turn || turn.dataset.aisCtrlMounted === "1") return;
+    const found = findNativeTurnMenuHost(turn);
+    if (!found) return;
+
+    turn.dataset.aisCtrlMounted = "1";
+    const { host, anchor } = found;
+    const hostRect = host.getBoundingClientRect();
+    const turnRect = turn.getBoundingClientRect();
+    const barIsAtBottom = hostRect.top - turnRect.top > turnRect.height * 0.45;
 
     const makeNativeBtn = (extraClass, innerHtml, titleText, actionAttr) => {
       const btn = document.createElement("button");
@@ -822,39 +849,45 @@
     };
 
     if (!host.querySelector(".ais-turn-control-btn")) {
+      const upSvg =
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>';
       const downSvg =
         '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>';
       const shortenSvg =
         '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="7 6 12 11 17 6"></polyline><polyline points="7 18 12 13 17 18"></polyline></svg>';
-      const downBtn = makeNativeBtn("ais-turn-control-btn", downSvg, t("turn_jump_end"), "bottom");
+
+      const jumpBtn = barIsAtBottom
+        ? makeNativeBtn("ais-turn-control-btn", upSvg, t("turn_jump_start"), "top")
+        : makeNativeBtn("ais-turn-control-btn", downSvg, t("turn_jump_end"), "bottom");
       const shortenBtn = makeNativeBtn("ais-turn-control-btn", shortenSvg, t("turn_shorten_btn"), "shorten");
-      host.insertBefore(shortenBtn, host.firstChild);
-      host.insertBefore(downBtn, host.firstChild);
+      // Insert right before the More (⋮) button wrapper so Rerun/Edit first-child order stays intact
+      host.insertBefore(jumpBtn, anchor);
+      host.insertBefore(shortenBtn, anchor);
     }
 
-    const copyIcon =
-      '<span class="material-symbols-outlined notranslate ms-button-icon-symbol" aria-hidden="true">content_copy</span>';
-    const copyBtn = makeNativeBtn("ais-native-copy-btn", copyIcon, t("turn_copy_msg"), "");
-    host.insertBefore(copyBtn, anchor);
-    return true;
+    const hasNativeCopy = Array.from(host.querySelectorAll("button")).some((b) => {
+      if (b.classList.contains("ais-native-copy-btn")) return false;
+      const iconTxt = (b.querySelector(".material-symbols-outlined")?.textContent || "").trim().toLowerCase();
+      const aria = (b.getAttribute("aria-label") || "").toLowerCase();
+      return iconTxt === "content_copy" || aria.includes("copy");
+    });
+
+    if (!hasNativeCopy && !host.querySelector(".ais-native-copy-btn")) {
+      const copyIcon =
+        '<span class="material-symbols-outlined notranslate ms-button-icon-symbol" aria-hidden="true">content_copy</span>';
+      host.insertBefore(makeNativeBtn("ais-native-copy-btn", copyIcon, t("turn_copy_msg"), ""), anchor);
+    }
+
+    if (barIsAtBottom && turnRect.height >= 150 && !turn.querySelector(".ais-turn-controls-top")) {
+      const topNav = document.createElement("div");
+      topNav.className = "ais-turn-controls ais-turn-controls-top";
+      topNav.innerHTML = `<button type="button" class="ais-turn-jump-btn" data-action="bottom" title="${AISPro.escapeHtml(t("turn_jump_end"))}">↓</button>`;
+      turn.insertBefore(topNav, turn.firstChild);
+    }
   }
 
-  function injectTurnControls(scope) {
+  function injectTurnControls(_scope) {
     ensureJumpListener();
-    const turns = scope.querySelectorAll("ms-chat-turn");
-    for (let i = 0; i < turns.length; i++) {
-      const turn = turns[i];
-      if (injectedTurnNav.has(turn)) continue;
-      if (!turn.querySelector(".ais-turn-controls-bottom")) {
-        injectedTurnNav.add(turn);
-        const bottomNav = document.createElement("div");
-        bottomNav.className = "ais-turn-controls ais-turn-controls-bottom";
-        bottomNav.innerHTML = `
-          <button type="button" class="ais-turn-jump-btn" data-action="top" title="${AISPro.escapeHtml(t("turn_jump_start"))}">↑</button>
-        `;
-        turn.appendChild(bottomNav);
-      }
-    }
   }
 
   AISPro.Markdown = {
@@ -900,6 +933,7 @@
         injectTurnControls(scope);
       }
 
+      const runMdPass = () => {
       if (s.fixRawMarkdown) {
         const chunks = scope.querySelectorAll("ms-chat-turn ms-text-chunk, ms-chat-turn ms-cmark-node");
         for (let i = 0; i < chunks.length; i++) {
@@ -1005,6 +1039,13 @@
             }
           }
         }
+      }
+      };
+
+      if (AISPro.Performance && AISPro.Performance.withScrollPreserved) {
+        AISPro.Performance.withScrollPreserved(runMdPass);
+      } else {
+        runMdPass();
       }
     }
   };

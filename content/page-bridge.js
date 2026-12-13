@@ -5,6 +5,7 @@
   window.__AIS_PAGE_BRIDGE_LOADED__ = true;
 
   let allowUntil = 0;
+  let lastTypingAt = 0;
   let cachedFetchPayload = null;
   let cachedXhrPayload = null;
 
@@ -12,9 +13,26 @@
     return document.documentElement && document.documentElement.dataset.aisBlockLiveTokens === "1";
   }
 
-  function isCountTokensUrl(url) {
-    return /countTokens/i.test(String(url || ""));
+  function isActivelyTyping() {
+    return Date.now() - lastTypingAt < 3200;
   }
+
+  function isCountTokensUrl(url) {
+    return /\/(?:v1[^/]*\/)?(?:models\/[^/:]+:)?countTokens\b|\/MakerSuiteService\/CountTokens\b/i.test(
+      String(url || "")
+    );
+  }
+
+  window.addEventListener(
+    "input",
+    (e) => {
+      const el = e.target;
+      if (el && el.tagName === "TEXTAREA" && !el.closest(".ais-modal-backdrop")) {
+        lastTypingAt = Date.now();
+      }
+    },
+    true
+  );
 
   function openAllowWindow(ms = 2600) {
     allowUntil = Math.max(allowUntil, Date.now() + ms);
@@ -57,7 +75,8 @@
       } catch (_) {}
 
       if (isCountTokensUrl(url)) {
-        const allowNow = !isBlockingEnabled() || Date.now() < allowUntil || !cachedFetchPayload;
+        const allowNow =
+          !isBlockingEnabled() || !isActivelyTyping() || Date.now() < allowUntil || !cachedFetchPayload;
         if (!allowNow) {
           return Promise.resolve(
             new Response(cachedFetchPayload.body, {
@@ -100,10 +119,12 @@
 
   XMLHttpRequest.prototype.send = function () {
     if (isCountTokensUrl(this.__aisUrl)) {
-      const allowNow = !isBlockingEnabled() || Date.now() < allowUntil || !cachedXhrPayload;
+      const allowNow =
+        !isBlockingEnabled() || !isActivelyTyping() || Date.now() < allowUntil || !cachedXhrPayload;
       if (!allowNow) {
         const xhr = this;
         const payload = cachedXhrPayload;
+        const reqUrl = this.__aisUrl;
         queueMicrotask(() => {
           try {
             Object.defineProperty(xhr, "readyState", { configurable: true, get: () => 4 });
@@ -111,8 +132,10 @@
             Object.defineProperty(xhr, "statusText", { configurable: true, get: () => payload.statusText });
             Object.defineProperty(xhr, "responseText", { configurable: true, get: () => payload.body });
             Object.defineProperty(xhr, "response", { configurable: true, get: () => payload.body });
+            Object.defineProperty(xhr, "responseURL", { configurable: true, get: () => reqUrl });
             xhr.getResponseHeader = (name) =>
               String(name || "").toLowerCase() === "content-type" ? payload.contentType : null;
+            xhr.getAllResponseHeaders = () => `content-type: ${payload.contentType}\r\n`;
           } catch (_) {}
           xhr.dispatchEvent(new Event("readystatechange"));
           xhr.dispatchEvent(new ProgressEvent("load"));

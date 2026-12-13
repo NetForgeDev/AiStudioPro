@@ -64,15 +64,104 @@
       clearTimeout(scrollIdleTimer);
       scrollIdleTimer = setTimeout(() => {
         isUserScrolling = false;
-      }, 260);
+      }, 120);
     },
     { passive: true, capture: true }
   );
 
-  function isGlobalStreaming() {
-    return Boolean(
-      document.querySelector('button[aria-label*="Stop" i], [data-test-id*="stop" i], ms-run-button .stop-icon')
+  function findChatScroller() {
+    const sample = document.querySelector("ms-chat-turn") || document.querySelector("ms-chat-session");
+    let best = null;
+    let bestRange = 0;
+    let el = sample ? sample.parentElement : null;
+
+    while (el && el !== document.body && el !== document.documentElement) {
+      const range = el.scrollHeight - el.clientHeight;
+      if (range > 40 && el.clientHeight > 180) {
+        const cs = getComputedStyle(el);
+        if (cs.overflowY === "auto" || cs.overflowY === "scroll" || cs.overflowY === "overlay") {
+          if (range > bestRange) {
+            best = el;
+            bestRange = range;
+          }
+        }
+      }
+      el = el.parentElement;
+    }
+    return best || document.scrollingElement || document.documentElement;
+  }
+
+  function withScrollPreserved(fn) {
+    const scroller = findChatScroller();
+    if (!scroller) {
+      fn();
+      return;
+    }
+    const isDoc = scroller === document.documentElement || scroller === document.body;
+    const scrollerRect = isDoc ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+
+    // Anchor to a visible block whose top is inside the viewport (not a tall turn starting far above)
+    const candidates = document.querySelectorAll(
+      "ms-chat-turn ms-cmark-node p, ms-chat-turn ms-code-block, ms-chat-turn ms-cmark-node h1, ms-chat-turn ms-cmark-node h2, ms-chat-turn"
     );
+    let anchor = null;
+    let beforeTop = 0;
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (el.closest(".ais-turn-hibernated, .ais-turn-body-hidden, .ais-raw-hidden")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top >= scrollerRect.top - 8 && r.top < scrollerRect.bottom - 24) {
+        anchor = el;
+        beforeTop = r.top;
+        break;
+      }
+    }
+
+    const prevAnchorCss = scroller.style.overflowAnchor;
+    scroller.style.overflowAnchor = "none";
+
+    try {
+      fn();
+      if (anchor && anchor.isConnected) {
+        const afterTop = anchor.getBoundingClientRect().top;
+        const delta = afterTop - beforeTop;
+        if (Math.abs(delta) > 1) {
+          scroller.scrollTop += delta;
+        }
+      }
+    } finally {
+      requestAnimationFrame(() => {
+        if (scroller.isConnected) {
+          scroller.style.overflowAnchor = prevAnchorCss;
+        }
+      });
+    }
+  }
+
+  function scrollToTurnTopSmooth(targetEl) {
+    if (!targetEl || !targetEl.isConnected) return;
+    const scroller = findChatScroller();
+    if (!scroller) return;
+    const isDoc = scroller === document.documentElement || scroller === document.body;
+    const viewTop = isDoc ? 0 : scroller.getBoundingClientRect().top;
+    const targetTop = scroller.scrollTop + (targetEl.getBoundingClientRect().top - viewTop) - 14;
+    scroller.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+  }
+
+  function isGlobalStreaming() {
+    if (
+      document.querySelector(
+        'button[aria-label*="Stop" i], button[aria-label*="Cancel" i], [data-test-id*="stop" i], ms-run-button .stop-icon, ms-chat-turn:last-child .thinking'
+      )
+    ) {
+      return true;
+    }
+    const runBtns = document.querySelectorAll("ms-run-button button, button.run-button");
+    for (let i = 0; i < runBtns.length; i++) {
+      const txt = (runBtns[i].textContent || "").trim().toLowerCase();
+      if (txt === "stop" || txt.includes("stop_circle")) return true;
+    }
+    return false;
   }
 
   function isTurnStreaming(turn, isLastTurn) {
@@ -547,8 +636,18 @@
       bar.className = "ais-code-showmore-bar";
       bar.addEventListener("click", (e) => {
         e.stopPropagation();
+        const scroller = findChatScroller();
+        const box = container;
+        const turn = box ? box.closest("ms-chat-turn") : null;
+        const beforeTop = box ? box.getBoundingClientRect().top : 0;
         const isTrunc = pre.classList.toggle("ais-code-truncated");
         bar.textContent = isTrunc ? t("show_more_lines", { lines: linesCount }) : t("show_less");
+        if (isTrunc) {
+          requestAnimationFrame(() => scrollToTurnTopSmooth(turn || box));
+        } else if (scroller && box) {
+          const delta = box.getBoundingClientRect().top - beforeTop;
+          if (Math.abs(delta) > 2) scroller.scrollTop += delta;
+        }
       });
       pre.parentElement.appendChild(bar);
     }
@@ -565,9 +664,15 @@
       const txt = (btn.textContent || "").trim().toLowerCase();
       if (txt.includes("expand_more")) return "done";
       if (txt.includes("expand_less")) {
+        cb.classList.add("ais-no-anim");
         btn.click();
         setTimeout(() => {
-          if (cb.isConnected && /expand_less/i.test(btn.textContent || "")) btn.click();
+          if (cb.isConnected && /expand_less/i.test(btn.textContent || "")) {
+            withScrollPreserved(() => btn.click());
+          }
+          setTimeout(() => {
+            if (cb.isConnected) cb.classList.remove("ais-no-anim");
+          }, 80);
         }, 180);
         return "done";
       }
@@ -595,9 +700,10 @@
       bar.addEventListener("click", (e) => {
         e.stopPropagation();
         if (turn.classList.contains("ais-turn-is-collapsed")) {
-          expandSingleTurn(turn);
+          withScrollPreserved(() => expandSingleTurn(turn));
         } else {
           collapseSingleTurn(turn, idx);
+          requestAnimationFrame(() => scrollToTurnTopSmooth(turn));
         }
       });
       turn.insertBefore(bar, turn.firstChild);
@@ -625,8 +731,16 @@
       bar.innerHTML = `<button type="button" class="ais-turn-showmore-btn">${AISPro.escapeHtml(t("show_more"))}</button>`;
       bar.querySelector("button").addEventListener("click", (e) => {
         e.stopPropagation();
+        const scroller = findChatScroller();
+        const beforeTop = turn.getBoundingClientRect().top;
         const isTrunc = turn.classList.toggle("ais-turn-truncated");
         e.currentTarget.textContent = t(isTrunc ? "show_more" : "show_less");
+        if (isTrunc) {
+          requestAnimationFrame(() => scrollToTurnTopSmooth(turn));
+        } else if (scroller) {
+          const delta = turn.getBoundingClientRect().top - beforeTop;
+          if (Math.abs(delta) > 2) scroller.scrollTop += delta;
+        }
       });
       turn.appendChild(bar);
     }
@@ -725,23 +839,25 @@
         setTimeout(() => requestAnimationFrame(processHibernateChunk), 300);
         return;
       }
-      const batch = pendingHibernateQueue.splice(0, 12);
-      for (let i = 0; i < batch.length; i++) {
-        const { turn, height } = batch[i];
-        if (
-          !turn.isConnected ||
-          turn.classList.contains("ais-turn-recent") ||
-          turn.classList.contains("ais-turn-is-collapsed") ||
-          turn.classList.contains("ais-turn-hibernated") ||
-          turn.classList.contains("ais-turn-editing") ||
-          turn.querySelector("textarea")
-        ) {
-          continue;
+      withScrollPreserved(() => {
+        const batch = pendingHibernateQueue.splice(0, 12);
+        for (let i = 0; i < batch.length; i++) {
+          const { turn, height } = batch[i];
+          if (
+            !turn.isConnected ||
+            turn.classList.contains("ais-turn-recent") ||
+            turn.classList.contains("ais-turn-is-collapsed") ||
+            turn.classList.contains("ais-turn-hibernated") ||
+            turn.classList.contains("ais-turn-editing") ||
+            turn.querySelector("textarea")
+          ) {
+            continue;
+          }
+          turn.style.height = height + "px";
+          turn.style.minHeight = height + "px";
+          turn.classList.add("ais-turn-hibernated");
         }
-        turn.style.height = height + "px";
-        turn.style.minHeight = height + "px";
-        turn.classList.add("ais-turn-hibernated");
-      }
+      });
       if (pendingHibernateQueue.length > 0) {
         hibernateChunkScheduled = true;
         requestAnimationFrame(processHibernateChunk);
@@ -772,8 +888,10 @@
             pendingHibernateQueue = pendingHibernateQueue.filter((item) => !wakeSet.has(item.turn));
           }
           const wakeChunk = () => {
-            const slice = toWake.splice(0, 4);
-            for (let i = 0; i < slice.length; i++) wakeHibernatedTurn(slice[i]);
+            withScrollPreserved(() => {
+              const slice = toWake.splice(0, 4);
+              for (let i = 0; i < slice.length; i++) wakeHibernatedTurn(slice[i]);
+            });
             if (toWake.length > 0) requestAnimationFrame(wakeChunk);
           };
           requestAnimationFrame(wakeChunk);
@@ -791,6 +909,7 @@
   AISPro.Performance = {
     isGlobalStreaming,
     isScrolling: () => isUserScrolling,
+    withScrollPreserved,
 
     applyBodyClasses() {
       const s = AISPro.settings;
@@ -819,22 +938,29 @@
 
     toggleTurnShorten(turn) {
       if (!turn) return;
+      const scroller = findChatScroller();
+      const beforeTop = turn.getBoundingClientRect().top;
       if (turn.classList.contains("ais-turn-is-collapsed")) {
         expandSingleTurn(turn);
-        return;
-      }
-      if (turn.classList.contains("ais-turn-truncated")) {
+      } else if (turn.classList.contains("ais-turn-truncated")) {
         untruncateSingleTurn(turn);
-        return;
-      }
-      const turns = Array.from(document.querySelectorAll("ms-chat-turn"));
-      const idx = Math.max(0, turns.indexOf(turn));
-      if (AISPro.settings.turnAutoMode === "collapse") {
-        collapseSingleTurn(turn, idx);
       } else {
-        truncateSingleTurn(turn);
+        const turns = Array.from(document.querySelectorAll("ms-chat-turn"));
+        const idx = Math.max(0, turns.indexOf(turn));
+        if (AISPro.settings.turnAutoMode === "collapse") {
+          collapseSingleTurn(turn, idx);
+        } else {
+          truncateSingleTurn(turn);
+        }
+        handledTurns.add(turn);
       }
-      handledTurns.add(turn);
+      const isShrunk = turn.classList.contains("ais-turn-is-collapsed") || turn.classList.contains("ais-turn-truncated");
+      if (isShrunk) {
+        requestAnimationFrame(() => scrollToTurnTopSmooth(turn));
+      } else if (scroller) {
+        const delta = turn.getBoundingClientRect().top - beforeTop;
+        if (Math.abs(delta) > 2) scroller.scrollTop += delta;
+      }
     },
 
     processAll() {
@@ -848,6 +974,16 @@
       }
       wasGlobalStreaming = streamingNow;
 
+      const scroller = findChatScroller();
+      const isDocScroller = !scroller || scroller === document.documentElement || scroller === document.body;
+      const scrollerRect = isDocScroller ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+      const viewTop = scrollerRect.top;
+      const viewBottom = scrollerRect.bottom;
+      const distFromBottom = scroller
+        ? scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+        : 0;
+      const allowAutoShrink = distFromBottom < 450;
+
       const turns = Array.from(document.querySelectorAll("ms-chat-turn"));
       const keepRecent = Math.max(1, Number(s.perfKeepRecentTurns) || 4);
       const cutoff = Math.max(0, turns.length - keepRecent);
@@ -860,67 +996,128 @@
       const turnMode = s.turnAutoMode || "off";
       const turnMaxLines = Math.max(6, Number(s.turnAutoLines) || 24);
       let needsCodeRetry = false;
+      let autoShrunkVisibleTurn = null;
 
-      for (let i = 0; i < turns.length; i++) {
-        const turn = turns[i];
-        const isLastTurn = i === turns.length - 1;
-        const isRecent = i >= cutoff;
-        if (turn.classList.contains("ais-turn-recent") !== isRecent) {
-          turn.classList.toggle("ais-turn-recent", isRecent);
-        }
-        if (isTurnStreaming(turn, isLastTurn)) continue;
+      const isTurnVisible = (turn) => {
+        const r = turn.getBoundingClientRect();
+        return r.height > 0 && r.bottom > viewTop + 10 && r.top < viewBottom - 10;
+      };
 
-        if (s.perfHibernateOffscreen && hibernateObserver && !isRecent && !observedHibernateTurns.has(turn)) {
-          observedHibernateTurns.add(turn);
-          hibernateObserver.observe(turn);
-        }
+      withScrollPreserved(() => {
+        for (let i = 0; i < turns.length; i++) {
+          const turn = turns[i];
+          const isLastTurn = i === turns.length - 1;
+          const isRecent = i >= cutoff;
+          if (turn.classList.contains("ais-turn-recent") !== isRecent) {
+            turn.classList.toggle("ais-turn-recent", isRecent);
+          }
+          if (isTurnStreaming(turn, isLastTurn)) continue;
 
-        if (codeMode !== "off") {
-          turn.querySelectorAll("ms-code-block").forEach((cb) => {
-            if (handledCodes.has(cb)) return;
-            const pre = cb.querySelector("pre");
-            if (!pre) return;
-            const linesCount = (pre.textContent || "").split(/\r?\n/).length;
-            if (linesCount < codeMaxLines) return;
-            if (codeMode === "collapse") {
-              if (applyNativeCodeCollapse(cb, pre, linesCount) === "retry") {
-                needsCodeRetry = true;
+          if (s.perfHibernateOffscreen && hibernateObserver && !isRecent && !observedHibernateTurns.has(turn)) {
+            observedHibernateTurns.add(turn);
+            hibernateObserver.observe(turn);
+          }
+
+          if (codeMode !== "off") {
+            const visibleNow = distFromBottom >= 120 && isTurnVisible(turn);
+            let turnCodeShrunk = false;
+
+            turn.querySelectorAll("ms-code-block").forEach((cb) => {
+              if (handledCodes.has(cb)) return;
+              const pre = cb.querySelector("pre");
+              if (!pre) return;
+              const linesCount = (pre.textContent || "").split(/\r?\n/).length;
+              if (linesCount < codeMaxLines) return;
+
+              if (codeMode === "collapse") {
+                if (applyNativeCodeCollapse(cb, pre, linesCount) === "retry") {
+                  needsCodeRetry = true;
+                } else {
+                  handledCodes.add(cb);
+                  turnCodeShrunk = true;
+                }
               } else {
                 handledCodes.add(cb);
+                applyCodeTruncate(cb, pre, linesCount);
+                turnCodeShrunk = true;
               }
-            } else {
-              handledCodes.add(cb);
-              applyCodeTruncate(cb, pre, linesCount);
-            }
-          });
+            });
 
-          turn.querySelectorAll(".ais-code-wrapper pre").forEach((pre) => {
-            if (handledCodes.has(pre)) return;
-            const linesCount = (pre.textContent || "").split(/\r?\n/).length;
-            if (linesCount >= codeMaxLines) {
-              handledCodes.add(pre);
-              applyCodeTruncate(pre.parentElement, pre, linesCount);
-            }
-          });
-        }
+            turn.querySelectorAll(".ais-code-wrapper pre").forEach((pre) => {
+              if (handledCodes.has(pre)) return;
+              const linesCount = (pre.textContent || "").split(/\r?\n/).length;
+              if (linesCount >= codeMaxLines) {
+                handledCodes.add(pre);
+                applyCodeTruncate(pre.parentElement, pre, linesCount);
+                turnCodeShrunk = true;
+              }
+            });
 
-        const isProtectedTurn = isRecent || isLastTurn || i >= lastModelIdx;
-        if (turnMode !== "off" && !isProtectedTurn && !handledTurns.has(turn)) {
-          const { nonCodeLines, nonCodeHeight } = getNonCodeTurnMetrics(turn);
-          const estLines = Math.max(nonCodeLines, Math.round(nonCodeHeight / 24));
-          if (turnMode === "collapse" && turnsChanged && estLines >= turnMaxLines && nonCodeHeight > 130) {
-            handledTurns.add(turn);
-            collapseSingleTurn(turn, i);
-          } else if (turnMode === "truncate" && estLines >= turnMaxLines && nonCodeHeight > 260) {
-            handledTurns.add(turn);
-            truncateSingleTurn(turn);
+            if (visibleNow && turnCodeShrunk && !autoShrunkVisibleTurn) {
+              autoShrunkVisibleTurn = turn;
+            }
+          }
+
+          const isProtectedTurn = isRecent || isLastTurn || i >= lastModelIdx;
+          if (turnMode !== "off" && allowAutoShrink && !isProtectedTurn && !handledTurns.has(turn)) {
+            const { nonCodeLines, nonCodeHeight } = getNonCodeTurnMetrics(turn);
+            const estLines = Math.max(nonCodeLines, Math.round(nonCodeHeight / 24));
+            if (turnMode === "collapse" && turnsChanged && estLines >= turnMaxLines && nonCodeHeight > 130) {
+              handledTurns.add(turn);
+              collapseSingleTurn(turn, i);
+              if (distFromBottom >= 120 && isTurnVisible(turn) && !autoShrunkVisibleTurn) {
+                autoShrunkVisibleTurn = turn;
+              }
+            } else if (turnMode === "truncate" && estLines >= turnMaxLines && nonCodeHeight > 260) {
+              handledTurns.add(turn);
+              truncateSingleTurn(turn);
+              if (distFromBottom >= 120 && isTurnVisible(turn) && !autoShrunkVisibleTurn) {
+                autoShrunkVisibleTurn = turn;
+              }
+            }
           }
         }
+      });
+
+      if (autoShrunkVisibleTurn) {
+        requestAnimationFrame(() => scrollToTurnTopSmooth(autoShrunkVisibleTurn));
       }
 
       if (needsCodeRetry) {
         clearTimeout(codeRetryTimer);
         codeRetryTimer = setTimeout(() => AISPro.Performance?.processAll(), 450);
+      }
+    },
+
+    processAddedNodesSync(rootNode) {
+      const s = AISPro.settings;
+      if (!s.enabled || (s.codeAutoMode || "truncate") !== "truncate") return;
+      if (!rootNode || rootNode.nodeType !== 1) return;
+
+      const blocks =
+        rootNode.matches && rootNode.matches("ms-code-block")
+          ? [rootNode]
+          : rootNode.querySelectorAll
+            ? rootNode.querySelectorAll("ms-code-block")
+            : [];
+      if (!blocks || blocks.length === 0) return;
+
+      const codeMaxLines = Math.max(5, Number(s.codeAutoLines) || 45);
+      const streaming = isGlobalStreaming();
+      const lastTurn = streaming ? document.querySelector("ms-chat-turn:last-child") : null;
+
+      for (let i = 0; i < blocks.length; i++) {
+        const cb = blocks[i];
+        if (handledCodes.has(cb)) continue;
+        if (lastTurn && lastTurn.contains(cb)) continue;
+        const pre = cb.querySelector("pre");
+        if (!pre) continue;
+        const txt = pre.textContent || "";
+        if (txt.length < codeMaxLines * 4) continue;
+        const linesCount = txt.split(/\r?\n/).length;
+        if (linesCount < codeMaxLines) continue;
+        handledCodes.add(cb);
+        applyCodeTruncate(cb, pre, linesCount);
       }
     },
 

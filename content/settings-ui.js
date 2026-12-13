@@ -11,7 +11,7 @@
   const CURRENT_VERSION =
     (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest
       ? chrome.runtime.getManifest().version
-      : "") || "1.5.1";
+      : "") || "1.5.2";
 
   let headerDockEl = null;
   let modalBackdrop = null;

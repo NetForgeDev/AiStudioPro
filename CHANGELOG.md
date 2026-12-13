@@ -2,6 +2,15 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.5.2] - 2026-12-13
+
+### Fixed
+- Eliminated scroll-position jumping/teleporting when scrolling up to older messages or manually/automatically collapsing, truncating (`Show more`/`Show less`), hibernating, or applying RTL/Markdown repairs via `withScrollPreserved()` anchoring and `distFromBottom < 450` gating.
+- Stopped mutating Angular's native turn action pill so the `Rerun this turn` icon and AI Studio's new built-in `Copy` button work cleanly without overlap or missing icons, and added defensive icon-font protection in `styles.css`.
+- Moved hover-only per-message controls to the outer border edges (`top: -11px; right: 16px;` for `↓` / `⊟` and `bottom: -11px` for `↑`) so they never cover line 1 of Persian/English messages.
+- Restricted `page-bridge.js` `CountTokens` interception strictly to active typing (`3.2s` window) with full XHR metadata (`responseURL`, `getAllResponseHeaders`) and expanded `isGlobalStreaming()` detection so auto-save and streaming connections are never interfered with.
+- Fixed code block jump arrows (`↑` / `↓`) in Persian UI mode using `direction: ltr !important` and single-container `scrollTargetToEdge()` scrolling.
+
 ## [1.5.1] - 2026-12-02
 
 ### Fixed

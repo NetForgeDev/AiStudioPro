@@ -195,7 +195,7 @@
     if (el.tagName === "MS-TEXT-CHUNK" && el.querySelector("ms-cmark-node")) return;
     if (
       el.closest(
-        "ms-code-block, pre, code, button, ms-chat-turn-options, .ais-code-wrapper, .ais-modal-backdrop, .ais-header-dock, .ais-turn-controls, .ais-turn-showmore-bar, .ais-turn-collapse-bar"
+        "ms-code-block, pre, code, button, ms-chat-turn-options, .ais-turn-hibernated, .ais-code-wrapper, .ais-modal-backdrop, .ais-header-dock, .ais-turn-controls, .ais-turn-showmore-bar, .ais-turn-collapse-bar"
       )
     ) {
       return;

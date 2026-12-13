@@ -49,17 +49,20 @@
       pendingRoots.clear();
       return;
     }
-    if (AISPro.Performance && AISPro.Performance.isScrolling && AISPro.Performance.isScrolling()) {
-      flushBidi();
-      return;
-    }
     const roots = Array.from(pendingRoots);
     pendingRoots.clear();
-    for (const r of roots) {
-      if (!r || !r.isConnected) continue;
-      if (AISPro.Bidi) AISPro.Bidi.processRoot(r);
+    const applyBidi = () => {
+      for (const r of roots) {
+        if (!r || !r.isConnected) continue;
+        if (AISPro.Bidi) AISPro.Bidi.processRoot(r);
+      }
+    };
+    if (AISPro.Performance && AISPro.Performance.withScrollPreserved) {
+      AISPro.Performance.withScrollPreserved(applyBidi);
+    } else {
+      applyBidi();
     }
-  }, 90);
+  }, 50);
 
   const flushHeavyTasks = AISPro.debounce(() => {
     if (!AISPro.settings.enabled) return;
@@ -72,14 +75,21 @@
       return;
     }
     if (AISPro.SettingsUI) AISPro.SettingsUI.syncHeaderDock();
-    if (AISPro.Markdown) AISPro.Markdown.processRoot(document);
-    if (AISPro.Performance) {
-      AISPro.Performance.applyBodyClasses();
-      AISPro.Performance.processAll();
-      AISPro.Performance.syncInputOptimization();
+    const runAll = () => {
+      if (AISPro.Markdown) AISPro.Markdown.processRoot(document);
+      if (AISPro.Performance) {
+        AISPro.Performance.applyBodyClasses();
+        AISPro.Performance.processAll();
+        AISPro.Performance.syncInputOptimization();
+      }
+      if (AISPro.Bidi) AISPro.Bidi.processRoot(document);
+    };
+    if (AISPro.Performance && AISPro.Performance.withScrollPreserved) {
+      AISPro.Performance.withScrollPreserved(runAll);
+    } else {
+      runAll();
     }
-    if (AISPro.Bidi) AISPro.Bidi.processRoot(document);
-  }, 700);
+  }, 220);
 
   const OWN_UI_SELECTOR = [
     ".ais-modal-backdrop",
@@ -133,11 +143,13 @@
             }
             if (
               added.matches &&
-              added.matches("ms-chat-turn, ms-cmark-node, ms-text-chunk")
+              added.matches("ms-chat-turn, ms-cmark-node, ms-text-chunk, ms-code-block")
             ) {
+              AISPro.Performance?.processAddedNodesSync?.(added);
               pendingRoots.add(added);
               needsBidi = true;
-            } else if (added.querySelector && added.querySelector("ms-chat-turn, ms-cmark-node")) {
+            } else if (added.querySelector && added.querySelector("ms-chat-turn, ms-cmark-node, ms-code-block")) {
+              AISPro.Performance?.processAddedNodesSync?.(added);
               pendingRoots.add(added);
               needsBidi = true;
             }
