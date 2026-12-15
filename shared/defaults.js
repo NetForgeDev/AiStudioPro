@@ -24,6 +24,7 @@
     showCodeJumpButtons: true,
     // Navigation & Auto-Collapse / Auto-Truncate
     showHeaderButtons: true,
+    showHeaderQuickActions: true,
     showScrollButtons: true,
     showTurnControls: true,
     codeAutoMode: "truncate", // "off" | "collapse" | "truncate"

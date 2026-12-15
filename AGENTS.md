@@ -3,7 +3,7 @@
 **AiStudioPro** (`NetForgeDev/AiStudioPro`) — Vanilla JS Chrome Extension (Manifest V3) for `https://aistudio.google.com/*` adding scoped Persian typography, Persian-only RTL, long/nested Markdown repair, bilingual `EN`/`FA` UI, and long-chat performance optimizations.
 - **No build step / bundler** — edit source files directly and reload in `chrome://extensions`.
 - **License:** `All Rights Reserved` (Copyright © 2026 NetForgeDev). Never change license notices to MIT/OSS without explicit approval.
-- **Current Version:** `1.5.2` (must stay synced across `manifest.json`, `popup/popup.html`, `content/settings-ui.js`, and `CHANGELOG.md`).
+- **Current Version:** `1.6.0` (must stay synced across `manifest.json`, `popup/popup.html`, `content/settings-ui.js`, and `CHANGELOG.md`).
 
 ## Workflow & Release Commands
 
@@ -66,7 +66,8 @@
 ### Native UI Placement, BiDi & i18n
 - Always inspect `m.addedNodes` in `MutationObserver` so newly sent Persian user messages become RTL immediately during `Thinking` mode.
 - `syncRtlOnly()` sets `dir="rtl"` only for Persian-dominant blocks; leave English/LTR untouched.
-- Never mount a bottom-right `.ais-fab`. Mount `.ais-header-dock` only in a horizontal flex toolbar row with `>= 3` native buttons (never inside a single-button wrapper like `<ms-share-button>`), and exclude `.ais-header-dock` from toolbar searches to avoid `HierarchyRequestError`.
+- `TECH_TOKEN_RE` in `bidi.js` must match full `https?://...` URLs first and include `:` in its lookbehind (otherwise `https://...` splits as `//...:https`), and `ms-chat-turn a` must keep `unicode-bidi: isolate`.
+- Never mount a bottom-right `.ais-fab`. Anchor `.ais-header-dock` from `h1.mode-title` (or `tokens`) strictly excluding `ms-right-side-panel, ms-run-settings, ms-settings-panel, mat-drawer, aside, .cdk-overlay-container` so it never collides with the Run Settings drawer or its close button; auto-compact secondary tools into `.ais-header-more-menu` when toolbar width `< 720px` or `window.innerWidth < 1040px`.
 - Never inject buttons inside Angular's native turn-options pill (protects `Rerun this turn` icon and native `Copy` in the Dec 2026 UI); mount `.ais-turn-controls` on `pointerover` at outer border edges (`top: -11px; right: 16px;` and `bottom: -11px`) and wrap DOM passes in `withScrollPreserved()`.
 - Measure **non-code** lines/height (`getNonCodeTurnMetrics`) for message auto-shortening, and never auto-shorten the latest AI turn.
 - Add all new UI strings to both `en` and `fa` in `shared/i18n.js`, use CSS Logical Properties, and keep all `OWN_UI_SELECTOR` classes registered in `content/main.js`.

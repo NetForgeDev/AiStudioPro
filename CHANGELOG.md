@@ -2,6 +2,19 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.6.0] - 2026-12-15
+
+### Added
+- Added `Show Top Bar Quick Tools (⚡, Fold, Repair)` toggle (`showHeaderQuickActions`) in Settings so users can show or hide top-bar quick tools independently from the `Pro` and chat `↑`/`↓` buttons.
+- Responsive Compact Mode for the top header dock (`ResizeObserver` + viewport check): automatically collapses secondary tools into a clean dropdown (`⋯`) on narrow windows or when the right `Run settings` panel is open.
+- Smooth scroll-to-message-top (`scrollToTurnTopSmooth`) when manually or visibly shortening messages/code blocks, plus `0ms` sync-on-mount code truncation (`processAddedNodesSync`) to prevent virtual-scroll height jumps.
+
+### Fixed
+- Fixed `https://...` URL reversal in Persian messages (prevented `TECH_TOKEN_RE` from splitting `https:` from `//...` and added `unicode-bidi: isolate` on links).
+- Prevented `.ais-header-dock` from mounting inside the right `Run settings` drawer or blocking its close button by anchoring from `h1.mode-title` and strictly excluding side panels/drawers.
+- Fixed remaining `3,000+` line subtitle chat load freezes (removed `characterData: true` from `MutationObserver`, limited `TECH_TOKEN_RE` to `[A-Za-z]` tokens on blocks `<= 4000` chars, sampled `600` chars per node with chunked RAF, and exited early on multi-paragraph texts in `looksLikeUnrenderedMarkdown`).
+- Added `Automatic Update Check` toggle in the `About` tab.
+
 ## [1.5.2] - 2026-12-13
 
 ### Fixed

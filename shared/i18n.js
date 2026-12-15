@@ -107,6 +107,9 @@
 
       card_bulk: "Bulk Actions & Top Bar",
       opt_header_btn: 'Show "Pro" Button in Top Bar',
+      opt_header_quick_actions: "Show Top Bar Quick Tools (⚡, Fold, Repair)",
+      opt_header_quick_actions_desc: "Shows quick action buttons in the top chat bar (auto-compacts on narrow screens)",
+      top_more_tools: "More tools",
       btn_collapse_code: "Collapse All Code",
       btn_expand_code: "Expand All Code",
       btn_collapse_turns: "Shorten All Messages",
@@ -313,6 +316,9 @@
 
       card_bulk: "عملیات دسته‌ای و نوار بالا",
       opt_header_btn: 'نمایش دکمه «Pro» در نوار بالای صفحه',
+      opt_header_quick_actions: "نمایش ابزارهای سریع در نوار بالا (⚡، بستن، ترمیم)",
+      opt_header_quick_actions_desc: "نمایش آیکون‌های سریع در نوار بالای چت (در صفحات کوچک خودکار جمع می‌شود)",
+      top_more_tools: "ابزارهای بیشتر",
       btn_collapse_code: "بستن همه کدها",
       btn_expand_code: "باز کردن همه کدها",
       btn_collapse_turns: "کوتاه‌کردن همه پیام‌ها",

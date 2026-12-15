@@ -11,7 +11,7 @@
   const CURRENT_VERSION =
     (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest
       ? chrome.runtime.getManifest().version
-      : "") || "1.5.2";
+      : "") || "1.6.0";
 
   let headerDockEl = null;
   let modalBackdrop = null;
@@ -202,7 +202,10 @@
       },
       {
         titleKey: "card_bulk",
-        fields: [{ type: "toggle", id: "ais-opt-header-btn", setting: "showHeaderButtons", defaultVal: true, titleKey: "opt_header_btn" }],
+        fields: [
+          { type: "toggle", id: "ais-opt-header-btn", setting: "showHeaderButtons", defaultVal: true, titleKey: "opt_header_btn" },
+          { type: "toggle", id: "ais-opt-header-quick-actions", setting: "showHeaderQuickActions", defaultVal: true, titleKey: "opt_header_quick_actions", descKey: "opt_header_quick_actions_desc" }
+        ],
         footerHtml: () => `
           <div class="ais-bulk-grid">
             <button type="button" id="ais-btn-collapse-code" class="ais-btn">${AISPro.escapeHtml(t("btn_collapse_code"))}</button>
@@ -667,88 +670,103 @@
     }
   }
 
-  function findTopToolbarInsertTarget() {
-    const candidates = document.querySelectorAll(
-      "ms-header-root span, ms-page-header span, ms-toolbar span, header span, [class*='header'] span, [class*='toolbar'] span"
-    );
-    let barRoot = null;
-    for (let i = 0; i < candidates.length; i++) {
-      const el = candidates[i];
-      if (el.closest(".ais-header-dock")) continue;
-      if (!/^\s*[\d,]+\s*tokens?\s*$/i.test(el.textContent || "")) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.top >= 0 && r.top < 100) {
-        let p = el.parentElement;
-        for (let d = 0; d < 5 && p && p !== document.body; d++) {
-          if (
-            p.getBoundingClientRect().width > 320 &&
-            p.querySelectorAll("button:not(.ais-header-pro-btn):not(.ais-header-scroll-btn)").length >= 2
-          ) {
-            barRoot = p;
-            break;
-          }
-          p = p.parentElement;
+  const DRAWER_OR_OVERLAY_SELECTOR =
+    'ms-right-side-panel, ms-run-settings, ms-settings-panel, ms-navbar, ms-sidenav, mat-sidenav, mat-drawer, aside, [class*="run-settings" i], [class*="right-panel" i], .cdk-overlay-container, .ais-modal-backdrop, .ais-header-dock';
+  let toolbarResizeBound = false;
+  let toolbarResizeObserver = null;
+
+  function findRowToolbarFromAnchor(anchorEl) {
+    let p = anchorEl ? anchorEl.parentElement : null;
+    for (let d = 0; d < 8 && p && p !== document.body; d++) {
+      if (p.matches(DRAWER_OR_OVERLAY_SELECTOR)) return null;
+      const r = p.getBoundingClientRect();
+      if (r.height > 20 && r.height <= 120 && r.top >= -4 && r.top < 110 && r.width > 240) {
+        const cs = getComputedStyle(p);
+        const isColumn = cs.display.includes("flex") && cs.flexDirection.startsWith("column");
+        const nativeBtns = p.querySelectorAll("button:not(.ais-header-pro-btn):not(.ais-header-scroll-btn)");
+        if (!isColumn && nativeBtns.length >= 2) {
+          return p;
         }
+      }
+      p = p.parentElement;
+    }
+    return null;
+  }
+
+  function findTopToolbarInsertTarget() {
+    let barRoot = null;
+
+    // 1. Prefer anchoring directly from chat title (works before tokens load and avoids Run Settings)
+    const titleEl = document.querySelector("h1.mode-title, .mode-title");
+    if (titleEl && !titleEl.closest(DRAWER_OR_OVERLAY_SELECTOR)) {
+      barRoot = findRowToolbarFromAnchor(titleEl);
+    }
+
+    // 2. Anchor from the token counter outside side drawers
+    if (!barRoot) {
+      const spans = document.querySelectorAll(
+        "ms-header-root span, ms-page-header span, ms-toolbar span, header span, [class*='toolbar'] span"
+      );
+      for (let i = 0; i < spans.length; i++) {
+        const el = spans[i];
+        if (el.closest(DRAWER_OR_OVERLAY_SELECTOR)) continue;
+        if (!/^\s*[\d,]+\s*tokens?\s*$/i.test(el.textContent || "")) continue;
+        barRoot = findRowToolbarFromAnchor(el);
         if (barRoot) break;
       }
     }
 
+    // 3. Fallback: top-bar button row explicitly outside Run Settings / nav drawers
     if (!barRoot) {
       const btns = document.querySelectorAll(
         'ms-header-root button, ms-page-header button, ms-toolbar button, header button, [class*="toolbar"] button, [class*="header"] button'
       );
       for (let i = 0; i < btns.length; i++) {
         const b = btns[i];
-        if (b.closest(".ais-header-dock")) continue;
+        if (b.closest(DRAWER_OR_OVERLAY_SELECTOR)) continue;
         const r = b.getBoundingClientRect();
-        if (r.width > 0 && r.top >= 0 && r.top < 85 && r.left > window.innerWidth * 0.45) {
-          let p = b.parentElement;
-          for (let d = 0; d < 5 && p && p !== document.body; d++) {
-            const nativeCount = p.querySelectorAll(
-              "button:not(.ais-header-pro-btn):not(.ais-header-scroll-btn)"
-            ).length;
-            const cs = getComputedStyle(p);
-            const isRowFlex = cs.display.includes("flex") && !cs.flexDirection.startsWith("column");
-            if (isRowFlex && nativeCount >= 3) {
-              barRoot = p;
-              break;
-            }
-            p = p.parentElement;
-          }
+        if (r.width > 0 && r.top >= 0 && r.top < 90) {
+          barRoot = findRowToolbarFromAnchor(b);
           if (barRoot) break;
         }
       }
     }
 
-    if (!barRoot || barRoot.closest(".ais-header-dock")) return null;
+    if (!barRoot || barRoot.closest(DRAWER_OR_OVERLAY_SELECTOR)) return null;
 
+    const barRect = barRoot.getBoundingClientRect();
     const rightBtn = Array.from(barRoot.querySelectorAll("button")).find((b) => {
-      if (b.closest(".ais-header-dock")) return false;
+      if (b.closest(DRAWER_OR_OVERLAY_SELECTOR)) return false;
       const r = b.getBoundingClientRect();
-      return r.width > 0 && r.left > window.innerWidth * 0.45;
+      return r.width > 0 && r.left > barRect.left + barRect.width * 0.45;
     });
+
     if (rightBtn) {
+      // If the right-side action buttons share a horizontal flex container, mount directly inside it
+      const rightParent = rightBtn.parentElement;
+      if (rightParent && rightParent !== barRoot) {
+        const rpCs = getComputedStyle(rightParent);
+        const rpIsRow = rpCs.display.includes("flex") && !rpCs.flexDirection.startsWith("column");
+        const rpBtns = rightParent.querySelectorAll("button:not(.ais-header-pro-btn):not(.ais-header-scroll-btn)");
+        if (rpIsRow && rpBtns.length >= 2) {
+          return { container: rightParent, beforeEl: rightBtn, barWidth: barRect.width };
+        }
+      }
       let child = rightBtn;
       while (child.parentElement && child.parentElement !== barRoot) {
         child = child.parentElement;
       }
-      return { container: barRoot, beforeEl: child };
+      return { container: barRoot, beforeEl: child, barWidth: barRect.width };
     }
-    return { container: barRoot, beforeEl: null };
+    return { container: barRoot, beforeEl: null, barWidth: barRect.width };
   }
 
-  function handleHeaderDockClick(e) {
-    if (e.target.closest(".ais-header-pro-btn")) {
-      e.preventDefault();
-      e.stopPropagation();
-      AISPro.SettingsUI.open();
-      return;
-    }
-    const btn = e.target.closest(".ais-header-scroll-btn");
-    if (!btn) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const cmd = btn.getAttribute("data-cmd");
+  function closeHeaderMoreMenu() {
+    document.querySelector(".ais-header-more-menu")?.remove();
+  }
+
+  function executeHeaderCommand(cmd) {
+    closeHeaderMoreMenu();
     if (cmd === "scroll-top") scrollChatTo("top");
     else if (cmd === "scroll-bottom") scrollChatTo("bottom");
     else if (cmd === "toggle-fast-input") {
@@ -775,15 +793,88 @@
     }
   }
 
+  function toggleHeaderMoreMenu(dockEl) {
+    const existing = dockEl.querySelector(".ais-header-more-menu");
+    if (existing) {
+      existing.remove();
+      return;
+    }
+    const menu = document.createElement("div");
+    menu.className = "ais-header-more-menu";
+    menu.setAttribute("dir", getLang() === "fa" ? "rtl" : "ltr");
+    const items = [
+      { cmd: "collapse-code", key: "top_collapse_code" },
+      { cmd: "expand-code", key: "top_expand_code" },
+      { cmd: "collapse-turns", key: "top_collapse_turns" },
+      { cmd: "expand-turns", key: "top_expand_turns" },
+      { cmd: "repair", key: "top_repair" }
+    ];
+    menu.innerHTML = items
+      .map(
+        (it) =>
+          `<button type="button" class="ais-header-more-item" data-cmd="${it.cmd}">${AISPro.escapeHtml(t(it.key))}</button>`
+      )
+      .join("");
+    dockEl.appendChild(menu);
+  }
+
+  function handleHeaderDockClick(e) {
+    if (e.target.closest(".ais-header-pro-btn")) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeHeaderMoreMenu();
+      AISPro.SettingsUI.open();
+      return;
+    }
+    const moreItem = e.target.closest(".ais-header-more-item");
+    if (moreItem) {
+      e.preventDefault();
+      e.stopPropagation();
+      executeHeaderCommand(moreItem.getAttribute("data-cmd"));
+      return;
+    }
+    const btn = e.target.closest(".ais-header-scroll-btn");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cmd = btn.getAttribute("data-cmd");
+    if (cmd === "toggle-more-menu") {
+      toggleHeaderMoreMenu(btn.closest(".ais-header-dock"));
+    } else {
+      executeHeaderCommand(cmd);
+    }
+  }
+
+  function ensureToolbarResizeWatch(container) {
+    if (!toolbarResizeBound) {
+      toolbarResizeBound = true;
+      window.addEventListener("resize", AISPro.debounce(() => syncHeaderDock(), 120), { passive: true });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".ais-header-dock")) closeHeaderMoreMenu();
+      });
+    }
+    if (container && typeof ResizeObserver !== "undefined" && !toolbarResizeObserver) {
+      toolbarResizeObserver = new ResizeObserver(AISPro.debounce(() => syncHeaderDock(), 120));
+      toolbarResizeObserver.observe(container);
+    }
+  }
+
   function syncHeaderDock() {
     initUpdateState();
-    if (headerDockEl && !headerDockEl.isConnected) headerDockEl = null;
+    if (
+      headerDockEl &&
+      (!headerDockEl.isConnected ||
+        headerDockEl.closest('ms-right-side-panel, ms-run-settings, ms-settings-panel, mat-drawer, aside, [class*="run-settings" i], [class*="right-panel" i]'))
+    ) {
+      headerDockEl.remove();
+      headerDockEl = null;
+    }
 
     const s = AISPro.settings;
-    const hasChat = document.querySelector("ms-chat-turn") !== null;
-    const showPro = s.showHeaderButtons !== false;
+    const hasChat = document.querySelector("ms-chat-turn") !== null || /\/prompts\//i.test(location.pathname);
+    const showPro = s.enabled && s.showHeaderButtons !== false;
     const showScroll = Boolean(s.enabled && s.showScrollButtons !== false && hasChat);
-    const showQuickActions = Boolean(s.enabled && hasChat);
+    const showQuickActions = Boolean(s.enabled && s.showHeaderQuickActions !== false && hasChat);
 
     if (!showPro && !showScroll && !showQuickActions) {
       if (headerDockEl) {
@@ -793,10 +884,15 @@
       return;
     }
 
+    const activeBarWidth = headerDockEl?.parentElement ? (headerDockEl.closest("ms-header-root, ms-page-header, ms-toolbar, header") || headerDockEl.parentElement).getBoundingClientRect().width : 0;
+    const target = !headerDockEl ? findTopToolbarInsertTarget() : null;
+    const barWidth = activeBarWidth || (target ? target.barWidth : window.innerWidth);
+    const isCompact = barWidth > 0 && (barWidth < 760 || window.innerWidth < 1120);
+
     const isFastOn = Boolean(s.perfFastInputBox);
     const hasUpd = isUpdateAvailable();
     const lang = getLang();
-    const sig = `${showPro}:${showScroll}:${showQuickActions}:${isFastOn}:${hasUpd}:${lang}`;
+    const sig = `${showPro}:${showScroll}:${showQuickActions}:${isCompact}:${isFastOn}:${hasUpd}:${lang}`;
 
     const renderHtml = (el) => {
       if (el.getAttribute("data-sig") === sig) return;
@@ -804,7 +900,7 @@
       const proTitle = hasUpd
         ? t("pro_update_title", { ver: CURRENT_VERSION, latest: cachedUpdateInfo.latestVersion })
         : t("pro_settings_title", { ver: CURRENT_VERSION });
-      el.innerHTML = `
+      const primaryTools = `
         ${showPro ? `<button type="button" class="ais-header-pro-btn ${hasUpd ? "has-update" : ""}" title="${AISPro.escapeHtml(proTitle)}" aria-label="${AISPro.escapeHtml(proTitle)}"><span class="ais-fab-dot ${hasUpd ? "is-update" : ""}"></span><span>${AISPro.escapeHtml(t("pro_label"))}${hasUpd ? " ↑" : ""}</span></button>` : ""}
         ${showPro && (showScroll || showQuickActions) ? `<span class="ais-header-divider"></span>` : ""}
         ${showScroll ? `
@@ -816,30 +912,42 @@
           </button>
         ` : ""}
         ${showScroll && showQuickActions ? `<span class="ais-header-divider"></span>` : ""}
-        ${showQuickActions ? `
+      `;
+
+      let quickHtml = "";
+      if (showQuickActions) {
+        const fastBtn = `
           <button type="button" class="ais-header-scroll-btn ${isFastOn ? "active" : ""}" data-cmd="toggle-fast-input" title="${AISPro.escapeHtml(t("top_toggle_fast"))}" aria-label="${AISPro.escapeHtml(t("top_toggle_fast"))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-          </button>
-          <span class="ais-header-divider"></span>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="collapse-code" title="${AISPro.escapeHtml(t("top_collapse_code"))}" aria-label="${AISPro.escapeHtml(t("top_collapse_code"))}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-          </button>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="expand-code" title="${AISPro.escapeHtml(t("top_expand_code"))}" aria-label="${AISPro.escapeHtml(t("top_expand_code"))}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-          </button>
-          <span class="ais-header-divider"></span>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="collapse-turns" title="${AISPro.escapeHtml(t("top_collapse_turns"))}" aria-label="${AISPro.escapeHtml(t("top_collapse_turns"))}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="14" y2="12"></line><line x1="4" y1="18" x2="10" y2="18"></line></svg>
-          </button>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="expand-turns" title="${AISPro.escapeHtml(t("top_expand_turns"))}" aria-label="${AISPro.escapeHtml(t("top_expand_turns"))}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
-          </button>
-          <span class="ais-header-divider"></span>
-          <button type="button" class="ais-header-scroll-btn" data-cmd="repair" title="${AISPro.escapeHtml(t("top_repair"))}" aria-label="${AISPro.escapeHtml(t("top_repair"))}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
-          </button>
-        ` : ""}
-      `;
+          </button>`;
+        if (isCompact) {
+          quickHtml = `${fastBtn}
+            <button type="button" class="ais-header-scroll-btn" data-cmd="toggle-more-menu" title="${AISPro.escapeHtml(t("top_more_tools"))}" aria-label="${AISPro.escapeHtml(t("top_more_tools"))}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
+            </button>`;
+        } else {
+          quickHtml = `${fastBtn}
+            <span class="ais-header-divider"></span>
+            <button type="button" class="ais-header-scroll-btn" data-cmd="collapse-code" title="${AISPro.escapeHtml(t("top_collapse_code"))}" aria-label="${AISPro.escapeHtml(t("top_collapse_code"))}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+            </button>
+            <button type="button" class="ais-header-scroll-btn" data-cmd="expand-code" title="${AISPro.escapeHtml(t("top_expand_code"))}" aria-label="${AISPro.escapeHtml(t("top_expand_code"))}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+            </button>
+            <span class="ais-header-divider"></span>
+            <button type="button" class="ais-header-scroll-btn" data-cmd="collapse-turns" title="${AISPro.escapeHtml(t("top_collapse_turns"))}" aria-label="${AISPro.escapeHtml(t("top_collapse_turns"))}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="14" y2="12"></line><line x1="4" y1="18" x2="10" y2="18"></line></svg>
+            </button>
+            <button type="button" class="ais-header-scroll-btn" data-cmd="expand-turns" title="${AISPro.escapeHtml(t("top_expand_turns"))}" aria-label="${AISPro.escapeHtml(t("top_expand_turns"))}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
+            </button>
+            <span class="ais-header-divider"></span>
+            <button type="button" class="ais-header-scroll-btn" data-cmd="repair" title="${AISPro.escapeHtml(t("top_repair"))}" aria-label="${AISPro.escapeHtml(t("top_repair"))}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+            </button>`;
+        }
+      }
+      el.innerHTML = `${primaryTools}${quickHtml}`;
     };
 
     if (headerDockEl && headerDockEl.isConnected) {
@@ -847,8 +955,7 @@
       return;
     }
 
-    const target = findTopToolbarInsertTarget();
-    if (!target || !target.container || target.container.closest(".ais-header-dock")) return;
+    if (!target || !target.container || target.container.closest(DRAWER_OR_OVERLAY_SELECTOR)) return;
 
     const freshEl = document.createElement("div");
     freshEl.className = "ais-header-dock";
@@ -862,6 +969,7 @@
         target.container.appendChild(freshEl);
       }
       headerDockEl = freshEl;
+      ensureToolbarResizeWatch(target.container);
     } catch (_) {}
   }
 

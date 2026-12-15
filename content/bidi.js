@@ -10,7 +10,7 @@
   const isolatedNodes = new WeakMap();
   const boundInputs = new WeakSet();
   const TECH_TOKEN_RE =
-    /(?<![A-Za-z0-9_.\-/])(?:[._/\-]+[A-Za-z0-9][A-Za-z0-9._/\-:]*|[A-Za-z0-9][A-Za-z0-9._/\-:]*[_/\-]+)(?![A-Za-z0-9_.\-/])/g;
+    /(?<![A-Za-z0-9_.\-:/\u2066\u2069])(?:https?:\/\/[^\s\u2066\u2069<>()[\]"']+[A-Za-z0-9/_#?=~-]|https?:\/\/[^\s\u2066\u2069<>()[\]"']+|[._/\-]+[A-Za-z][A-Za-z0-9._/\-]*|[A-Za-z][A-Za-z0-9._/\-]*[_/]+)(?![A-Za-z0-9_.\-:/\u2066\u2069])/g;
 
   // Strip invisible Unicode BiDi isolate controls when user manually Ctrl+C copies from a turn
   document.addEventListener("copy", (e) => {
@@ -67,7 +67,7 @@
     while ((node = walker.nextNode())) {
       const val = node.nodeValue;
       if (!val || val.length < 2 || isolatedNodes.get(node) === val) continue;
-      if (!/[A-Za-z0-9]/.test(val) || !/[._/\-]/.test(val)) {
+      if (!/[A-Za-z]/.test(val) || !/[._/\-:]/.test(val)) {
         isolatedNodes.set(node, val);
         continue;
       }
