@@ -2,6 +2,16 @@
 
 All notable changes to **AiStudioPro** will be documented in this file.
 
+## [1.7.0] - 2026-12-25
+
+### Added
+- Added **GPU Saver Mode** (`perfGpuSaver`, enabled by default in `Speed & Collapse` and synced with popup `Performance Shield`) to stop infinite CSS glow/shimmer animations (including `.upgrade-card-wrapper`) and remove expensive `backdrop-filter` blurs that cause high idle GPU usage on `aistudio.google.com`.
+
+### Fixed
+- Prevented `.ais-header-dock` from stretching horizontally across the top toolbar spacer and squeezing `h1.mode-title`, and relaxed toolbar row discovery to support CSS Grid/block layouts cleanly.
+- Boosted `GPU Saver Mode` CSS specificity (`html body.ais-pro-enabled.ais-gpu-saver`) with `animation-duration: 0.01ms` and `will-change: auto` so it stays effective after Angular SPA route changes and lazy `<style>` injections, and honored Light Theme on the compact dropdown menu.
+- Consolidated duplicated `findChatScroller`, `isGlobalStreaming`, and `isTurnStreaming` helpers into `content/utils.js` (DRY) and hardened fallback clipboard copy against focus scroll jumps.
+
 ## [1.6.0] - 2026-12-15
 
 ### Added

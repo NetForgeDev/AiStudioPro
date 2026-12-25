@@ -11,7 +11,7 @@
   const CURRENT_VERSION =
     (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest
       ? chrome.runtime.getManifest().version
-      : "") || "1.6.0";
+      : "") || "1.7.0";
 
   let headerDockEl = null;
   let modalBackdrop = null;
@@ -156,6 +156,7 @@
           { type: "toggle", id: "ais-opt-perf-block-tokens", setting: "perfBlockLiveTokenCount", defaultVal: true, titleKey: "opt_perf_block_tokens", descKey: "opt_perf_block_tokens_desc" },
           { type: "toggle", id: "ais-opt-perf-hibernate", setting: "perfHibernateOffscreen", defaultVal: false, titleKey: "opt_perf_hibernate", descKey: "opt_perf_hibernate_desc" },
           { type: "toggle", id: "ais-opt-perf-lite-stream", setting: "perfLiteStream", defaultVal: true, titleKey: "opt_perf_lite_stream", descKey: "opt_perf_lite_stream_desc" },
+          { type: "toggle", id: "ais-opt-perf-gpu-saver", setting: "perfGpuSaver", defaultVal: true, titleKey: "opt_perf_gpu_saver", descKey: "opt_perf_gpu_saver_desc" },
           { type: "toggle", id: "ais-opt-perf-fastinput", setting: "perfFastInputBox", titleKey: "opt_perf_fastinput", descKey: "opt_perf_fastinput_desc" }
         ]
       },
@@ -642,24 +643,8 @@
     bindTabEvents(activeTab);
   }
 
-  function findChatScrollContainer() {
-    const sampleTurn = document.querySelector("ms-chat-turn") || document.querySelector("ms-chat-session");
-    let el = sampleTurn ? sampleTurn.parentElement : null;
-    while (el && el !== document.body && el !== document.documentElement) {
-      const cs = getComputedStyle(el);
-      if (
-        (cs.overflowY === "auto" || cs.overflowY === "scroll" || cs.overflowY === "overlay") &&
-        el.scrollHeight > el.clientHeight + 20
-      ) {
-        return el;
-      }
-      el = el.parentElement;
-    }
-    return document.scrollingElement || document.documentElement;
-  }
-
   function scrollChatTo(edge) {
-    const scroller = findChatScrollContainer();
+    const scroller = AISPro.findChatScroller();
     const turns = document.querySelectorAll("ms-chat-turn");
     if (scroller) {
       scroller.scrollTo({ top: edge === "top" ? 0 : scroller.scrollHeight, behavior: "smooth" });
@@ -975,8 +960,6 @@
 
   AISPro.SettingsUI = {
     syncHeaderDock,
-    syncScrollDock: syncHeaderDock,
-    syncFloatingTrigger: syncHeaderDock,
 
     refreshIfOpen() {
       if (!modalBackdrop || !modalBackdrop.isConnected) return;

@@ -492,6 +492,54 @@ body.ais-lite-stream.ais-is-streaming ms-chat-turn:last-child ms-code-block pre 
   color: inherit !important;
 }
 
+/* GPU Saver Mode: high specificity to override lazy-loaded SPA styles across route changes */
+html body.ais-pro-enabled.ais-gpu-saver *,
+html body.ais-pro-enabled.ais-gpu-saver *::before,
+html body.ais-pro-enabled.ais-gpu-saver *::after {
+  animation-iteration-count: 1 !important;
+  animation-duration: 0.01ms !important;
+  will-change: auto !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html body.ais-pro-enabled.ais-gpu-saver :is(
+  .upgrade-card-wrapper,
+  ms-upgrade-card,
+  [class*="upgrade-card" i],
+  [class*="glow" i],
+  [class*="shimmer" i],
+  [class*="pulse" i]
+),
+html body.ais-pro-enabled.ais-gpu-saver :is(
+  .upgrade-card-wrapper,
+  ms-upgrade-card,
+  [class*="upgrade-card" i],
+  [class*="glow" i],
+  [class*="shimmer" i],
+  [class*="pulse" i]
+)::before,
+html body.ais-pro-enabled.ais-gpu-saver :is(
+  .upgrade-card-wrapper,
+  ms-upgrade-card,
+  [class*="upgrade-card" i],
+  [class*="glow" i],
+  [class*="shimmer" i],
+  [class*="pulse" i]
+)::after {
+  animation: none !important;
+  filter: none !important;
+  box-shadow: none !important;
+}
+
+body.ais-gpu-saver .ais-modal-backdrop {
+  background: rgba(10, 12, 16, 0.8);
+}
+
+body.ais-gpu-saver .ais-header-more-menu {
+  background: var(--mat-sys-surface-container-high, #1b1e26);
+}
+
 .ais-turn-collapse-bar {
   display: flex;
   flex: 1 1 100%;

@@ -37,6 +37,7 @@
 * **Zero-Lag Inline Chat & Edit Composers:** Seamlessly replaces AI Studio's chat composer and in-chat message edit boxes (`ms-chat-turn textarea`) with event-isolated inputs so typing has zero delay while keeping the native UI intact.
 * **Disable Live Token Counting While Typing:** Blocks live `CountTokens` network calls while typing and updates cleanly once after sending and once after the AI finishes replying.
 * **Lightweight Code Streaming & Offscreen Hibernation:** Reduces CSS/paint CPU overhead while streaming long code and optionally hibernates far-offscreen turns via batched `content-visibility: hidden`.
+* **GPU Saver Mode:** Stops infinite CSS glow/shimmer animations, disables expensive `backdrop-filter` blurs, and resets unnecessary GPU compositor layer promotions to cut idle & active GPU usage dramatically.
 * **Auto-Collapse / Auto-Truncate (`Show more`):** Automatically collapses code blocks natively (`expand_less`) or shortens long code blocks & older messages (never shortening the latest AI reply).
 * **Integrated Top Bar & Hover Controls:** Cleanly integrated `Pro`, `⚡` Fast Input toggle, chat `↑ / ↓`, bulk collapse/expand, and repair buttons in AI Studio's top bar, plus hover-only border-edge message controls.
 * **Rate-Limit-Safe Update Checker:** Periodically checks GitHub Releases (12-hour cache + `ETag`) with an unobtrusive `Pro ↑` indicator and an `About` tab.

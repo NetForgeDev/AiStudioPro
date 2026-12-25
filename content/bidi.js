@@ -27,13 +27,7 @@
 
   function isTurnCurrentlyStreaming(el) {
     const turn = el && el.closest ? el.closest("ms-chat-turn") : null;
-    if (!turn) return false;
-    if (turn.querySelector('[aria-label*="Stop"], .streaming, mat-spinner')) return true;
-    if (AISPro.Performance && AISPro.Performance.isGlobalStreaming && AISPro.Performance.isGlobalStreaming()) {
-      const turns = document.querySelectorAll("ms-chat-turn");
-      return turns.length > 0 && turns[turns.length - 1] === turn;
-    }
-    return false;
+    return Boolean(turn && AISPro.isTurnStreaming && AISPro.isTurnStreaming(turn));
   }
 
   function isolateTechnicalTokens(el) {

@@ -69,27 +69,7 @@
     { passive: true, capture: true }
   );
 
-  function findChatScroller() {
-    const sample = document.querySelector("ms-chat-turn") || document.querySelector("ms-chat-session");
-    let best = null;
-    let bestRange = 0;
-    let el = sample ? sample.parentElement : null;
-
-    while (el && el !== document.body && el !== document.documentElement) {
-      const range = el.scrollHeight - el.clientHeight;
-      if (range > 40 && el.clientHeight > 180) {
-        const cs = getComputedStyle(el);
-        if (cs.overflowY === "auto" || cs.overflowY === "scroll" || cs.overflowY === "overlay") {
-          if (range > bestRange) {
-            best = el;
-            bestRange = range;
-          }
-        }
-      }
-      el = el.parentElement;
-    }
-    return best || document.scrollingElement || document.documentElement;
-  }
+  const findChatScroller = (anchor) => AISPro.findChatScroller(anchor);
 
   function withScrollPreserved(fn) {
     const scroller = findChatScroller();
@@ -915,6 +895,7 @@
       const s = AISPro.settings;
       document.body.classList.toggle("ais-perf-scroll", Boolean(s.enabled && s.perfScrollIsolation !== false));
       document.body.classList.toggle("ais-perf-input-iso", Boolean(s.enabled && (s.perfFastInputBox || s.perfDebounceInput !== false)));
+      document.body.classList.toggle("ais-gpu-saver", Boolean(s.enabled && s.perfGpuSaver !== false));
       document.documentElement.dataset.aisBlockLiveTokens =
         s.enabled && s.perfBlockLiveTokenCount !== false ? "1" : "0";
       syncHibernateObserver(Boolean(s.enabled && s.perfHibernateOffscreen));

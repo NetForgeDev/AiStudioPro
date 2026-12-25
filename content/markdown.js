@@ -219,24 +219,9 @@
     return sections.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
   }
 
-  function findChatScrollerFor(el) {
-    let p = el ? el.parentElement : null;
-    while (p && p !== document.body && p !== document.documentElement) {
-      const cs = getComputedStyle(p);
-      if (
-        (cs.overflowY === "auto" || cs.overflowY === "scroll" || cs.overflowY === "overlay") &&
-        p.scrollHeight > p.clientHeight + 20
-      ) {
-        return p;
-      }
-      p = p.parentElement;
-    }
-    return document.scrollingElement || document.documentElement;
-  }
-
   function scrollTargetToEdge(targetEl, edge) {
     if (!targetEl) return;
-    const scroller = findChatScrollerFor(targetEl);
+    const scroller = AISPro.findChatScroller(targetEl);
     const isDoc = scroller === document.documentElement || scroller === document.body;
     const elRect = targetEl.getBoundingClientRect();
     const viewTop = isDoc ? 0 : scroller.getBoundingClientRect().top;
@@ -781,15 +766,7 @@
     return true;
   }
 
-  function isTurnStreaming(turn) {
-    if (!turn || !turn.isConnected) return false;
-    if (turn.querySelector('[aria-label*="Stop"], .streaming, mat-spinner')) return true;
-    if (AISPro.Performance && AISPro.Performance.isGlobalStreaming && AISPro.Performance.isGlobalStreaming()) {
-      const turns = document.querySelectorAll("ms-chat-turn");
-      if (turns.length > 0 && turns[turns.length - 1] === turn) return true;
-    }
-    return false;
-  }
+  const isTurnStreaming = (turn) => Boolean(AISPro.isTurnStreaming && AISPro.isTurnStreaming(turn));
 
   function findNativeTurnMenuHost(turn) {
     const buttons = turn.querySelectorAll("button");

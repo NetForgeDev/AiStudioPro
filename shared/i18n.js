@@ -90,6 +90,8 @@
       opt_perf_hibernate_desc: "Unloads layout/paint of messages far offscreen and pre-wakes them as you scroll",
       opt_perf_lite_stream: "Lightweight Code Streaming (Lower CPU)",
       opt_perf_lite_stream_desc: "Defers syntax token coloring on the active streaming code block until reply ends",
+      opt_perf_gpu_saver: "GPU Saver Mode (Stop Idle Animations & Blur)",
+      opt_perf_gpu_saver_desc: "Stops infinite glow/shimmer loops and backdrop-blur filters to slash high GPU usage",
       opt_perf_fastinput: "Inline Lag-Free Fast Input (Chat & Edit)",
       opt_perf_fastinput_desc: "Replaces chat & edit typing boxes seamlessly with zero-lag input (Ctrl+Enter to send)",
 
@@ -299,6 +301,8 @@
       opt_perf_hibernate_desc: "آزادسازی رندر پیام‌های دور از صفحه و بیدارکردن خودکار پیش از رسیدن اسکرول",
       opt_perf_lite_stream: "حالت سبک تولید کد (کاهش مصرف CPU)",
       opt_perf_lite_stream_desc: "به تعویق انداختن رنگ‌آمیزی فریم‌به‌فریم تگ‌های کد تا پایان کامل پاسخ",
+      opt_perf_gpu_saver: "حالت کاهش مصرف گرافیک (GPU Saver)",
+      opt_perf_gpu_saver_desc: "قطع انیمیشن‌های بی‌نهایت، افکت‌های درخشش و بلور پس‌زمینه برای کاهش شدید مصرف GPU",
       opt_perf_fastinput: "کادر تایپ یکپارچه بدون لگ (چت و ویرایش)",
       opt_perf_fastinput_desc: "جایگزینی بی‌نقص باکس تایپ و ادیت بدون تاخیر (ارسال با Ctrl+Enter)",
 

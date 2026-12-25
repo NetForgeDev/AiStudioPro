@@ -3,7 +3,7 @@
 **AiStudioPro** (`NetForgeDev/AiStudioPro`) — Vanilla JS Chrome Extension (Manifest V3) for `https://aistudio.google.com/*` adding scoped Persian typography, Persian-only RTL, long/nested Markdown repair, bilingual `EN`/`FA` UI, and long-chat performance optimizations.
 - **No build step / bundler** — edit source files directly and reload in `chrome://extensions`.
 - **License:** `All Rights Reserved` (Copyright © 2026 NetForgeDev). Never change license notices to MIT/OSS without explicit approval.
-- **Current Version:** `1.6.0` (must stay synced across `manifest.json`, `popup/popup.html`, `content/settings-ui.js`, and `CHANGELOG.md`).
+- **Current Version:** `1.7.0` (must stay synced across `manifest.json`, `popup/popup.html`, `content/settings-ui.js`, and `CHANGELOG.md`).
 
 ## Workflow & Release Commands
 
@@ -27,7 +27,7 @@
 | `shared/defaults.js` | Single source of truth for settings (`globalThis.__AIS_DEFAULTS`). |
 | `shared/i18n.js` | Centralized `en` (default) & `fa` dictionary (`t()`, `applyDomTranslations()`) with automatic English fallback. |
 | `content/page-bridge.js` | MAIN-world `fetch` & `XMLHttpRequest` interceptor for `countTokens` only during active typing (`3.2s` window); passes real requests through while idle/saving/streaming. |
-| `content/utils.js` | Storage sync, legacy migration, `debounce`, `rafThrottle`, `escapeHtml`, clipboard copy, toast. |
+| `content/utils.js` | Storage sync, legacy migration, `debounce`, `rafThrottle`, `escapeHtml`, clipboard copy, toast, and shared `findChatScroller`, `isGlobalStreaming`, `isTurnStreaming` helpers. |
 | `content/bidi.js` | Persian-only RTL detector (`syncRtlOnly`, `600`-char sampling, chunked RAF for `>120` nodes), Unicode LRI/PDI token isolation (skipping `>4000`-char blocks), and `copy`-event LRI stripper. |
 | `content/markdown.js` | Long raw Markdown re-renderer, nested Markdown fence balancer/merger, clean copy serializer for `...` menu (`google.com/url?q=` unwrap), and non-invasive border-edge hover turn controls (`↓`/`⊟` top-right, `↑` bottom-center). |
 | `content/performance.js` | Unified `createIsolatedFastTextarea` for chat & edit boxes, fallback debounce shield, batched `content-visibility: hidden` offscreen hibernation, scroll-safe auto-collapse/truncate (`distFromBottom < 450`), and bulk actions. |
@@ -47,6 +47,7 @@
 ### Performance & Scroll Safety (3,000+ Line Chats)
 - Never use `*` wildcards, `:has()` inside `ms-chat-turn`, `mask-image`, or `backdrop-filter` on per-turn elements.
 - Never enable `characterData: true` on the root `MutationObserver`.
+- `GPU Saver Mode` (`html body.ais-pro-enabled.ais-gpu-saver`) stops infinite/class-toggled animations (`animation-iteration-count: 1`, `animation-duration: 0.01ms`, `will-change: auto`) so it overrides lazy-loaded Angular `<style>` tags across SPA route changes, strips `backdrop-filter`, and never applies `filter: none` globally to `img`/`svg` or breaks `ms-thinking-level-setting`.
 - Never call `getComputedStyle()` or `offsetHeight` inside loops that mutate DOM (`insertBefore`, `classList.add`) — causes O(N²) layout thrashing and Chrome "Page Unresponsive" freezes.
 - Pause observer & hibernation writes during `isScrolling()`, and use `IntersectionObserverEntry.boundingClientRect.height` + `content-visibility: hidden` for offscreen hibernation.
 - Never run automatic collapse/truncation while scrolled up (`distFromBottom >= 450`), and preserve `scroller.scrollTop` when collapsing/shortening turns.

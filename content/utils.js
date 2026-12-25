@@ -142,8 +142,12 @@
       const ta = document.createElement("textarea");
       ta.value = text;
       ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "0";
       ta.style.opacity = "0";
+      ta.style.pointerEvents = "none";
       document.body.appendChild(ta);
+      ta.focus({ preventScroll: true });
       ta.select();
       let ok = false;
       try {
@@ -152,5 +156,54 @@
       ta.remove();
       return ok;
     }
+  };
+
+  AISPro.findChatScroller = function (anchorEl) {
+    const sample =
+      anchorEl || document.querySelector("ms-chat-turn") || document.querySelector("ms-chat-session");
+    let best = null;
+    let bestRange = 0;
+    let el = sample ? sample.parentElement : null;
+
+    while (el && el !== document.body && el !== document.documentElement) {
+      const range = el.scrollHeight - el.clientHeight;
+      if (range > 40 && el.clientHeight > 180) {
+        const cs = getComputedStyle(el);
+        if (cs.overflowY === "auto" || cs.overflowY === "scroll" || cs.overflowY === "overlay") {
+          if (range > bestRange) {
+            best = el;
+            bestRange = range;
+          }
+        }
+      }
+      el = el.parentElement;
+    }
+    return best || document.scrollingElement || document.documentElement;
+  };
+
+  AISPro.isGlobalStreaming = function () {
+    if (
+      document.querySelector(
+        'button[aria-label*="Stop" i], button[aria-label*="Cancel" i], [data-test-id*="stop" i], ms-run-button .stop-icon, ms-chat-turn:last-child .thinking'
+      )
+    ) {
+      return true;
+    }
+    const runBtns = document.querySelectorAll("ms-run-button button, button.run-button");
+    for (let i = 0; i < runBtns.length; i++) {
+      const txt = (runBtns[i].textContent || "").trim().toLowerCase();
+      if (txt === "stop" || txt.includes("stop_circle")) return true;
+    }
+    return false;
+  };
+
+  AISPro.isTurnStreaming = function (turn, isLastHint) {
+    if (!turn || !turn.isConnected) return false;
+    if (turn.querySelector('[aria-label*="Stop"], .streaming, mat-spinner')) return true;
+    if (!AISPro.isGlobalStreaming()) return false;
+    if (isLastHint === true) return true;
+    if (isLastHint === false) return false;
+    const turns = document.querySelectorAll("ms-chat-turn");
+    return turns.length > 0 && turns[turns.length - 1] === turn;
   };
 })(window);

@@ -170,7 +170,8 @@
     elPerfShield.checked = Boolean(
       currentSettings.perfScrollIsolation !== false &&
         currentSettings.perfBlockLiveTokenCount !== false &&
-        currentSettings.perfFastInputBox !== false
+        currentSettings.perfFastInputBox !== false &&
+        currentSettings.perfGpuSaver !== false
     );
 
     try {
@@ -212,7 +213,8 @@
         perfScrollIsolation: elPerfShield.checked,
         perfDebounceInput: elPerfShield.checked,
         perfBlockLiveTokenCount: elPerfShield.checked,
-        perfFastInputBox: elPerfShield.checked
+        perfFastInputBox: elPerfShield.checked,
+        perfGpuSaver: elPerfShield.checked
       })
     );
 
